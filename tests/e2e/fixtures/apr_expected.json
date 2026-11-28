@@ -1,0 +1,146 @@
+{
+  "_generated_by": "tests/reference/cash_to_close_apr.py (do not edit by hand)",
+  "fixedToday": "2026-12-17T12:00:00-06:00",
+  "scenarios": [
+    {
+      "id": "FHA-hb-30",
+      "title": "FHA high balance: $900,000, 10% down, 30 years (0.70% MIP, 132 months)",
+      "program": "FHA",
+      "price": 900000,
+      "downPct": "10",
+      "term": 30,
+      "rate": "6.625",
+      "url": "/cash-to-close?program=FHA&price=900000&down=10&term=30&rate=6.625",
+      "expected": {
+        "apr": "7.400%"
+      },
+      "_documentation": {
+        "exactApr": "7.401430",
+        "miRatePct": "0.7",
+        "miMonths": 132,
+        "baseLoan": "810000.00",
+        "amountFinanced": "804671.51"
+      }
+    },
+    {
+      "id": "FHA-15-10",
+      "title": "FHA 15 years, 10% down, $400,000 (0.15% MIP, 132 months)",
+      "program": "FHA",
+      "price": 400000,
+      "downPct": "10",
+      "term": 15,
+      "rate": "6",
+      "url": "/cash-to-close?program=FHA&price=400000&down=10&term=15&rate=6",
+      "expected": {
+        "apr": "6.630%"
+      },
+      "_documentation": {
+        "exactApr": "6.632458",
+        "miRatePct": "0.15",
+        "miMonths": 132,
+        "baseLoan": "360000.00",
+        "amountFinanced": "356101.58"
+      }
+    },
+    {
+      "id": "FHA-15-3.5",
+      "title": "FHA 15 years, 3.5% down, $400,000 (0.40% MIP, full term)",
+      "program": "FHA",
+      "price": 400000,
+      "downPct": "3.5",
+      "term": 15,
+      "rate": "6",
+      "url": "/cash-to-close?program=FHA&price=400000&down=3.5&term=15&rate=6",
+      "expected": {
+        "apr": "7.040%"
+      },
+      "_documentation": {
+        "exactApr": "7.042786",
+        "miRatePct": "0.4",
+        "miMonths": 180,
+        "baseLoan": "386000.00",
+        "amountFinanced": "382032.00"
+      }
+    },
+    {
+      "id": "FHA-30-3.5",
+      "title": "FHA standard: $350,000, 3.5% down, 30 years (0.55% MIP, full term)",
+      "program": "FHA",
+      "price": 350000,
+      "downPct": "3.5",
+      "term": 30,
+      "rate": "6.625",
+      "url": "/cash-to-close?program=FHA&price=350000&down=3.5&term=30&rate=6.625",
+      "expected": {
+        "apr": "7.590%"
+      },
+      "_documentation": {
+        "exactApr": "7.592595",
+        "miRatePct": "0.55",
+        "miMonths": 360,
+        "baseLoan": "337750.00",
+        "amountFinanced": "333816.97"
+      }
+    },
+    {
+      "id": "Conv-5",
+      "title": "Conventional 5% down, $400,000 (0.37% PMI, 120 months)",
+      "program": "Conventional",
+      "price": 400000,
+      "downPct": "5",
+      "term": 30,
+      "rate": "6.875",
+      "url": "/cash-to-close?program=Conventional&price=400000&down=5&term=30&rate=6.875",
+      "expected": {
+        "apr": "7.250%"
+      },
+      "_documentation": {
+        "exactApr": "7.249902",
+        "miRatePct": "0.37",
+        "miMonths": 120,
+        "baseLoan": "380000.00",
+        "amountFinanced": "375919.79"
+      }
+    },
+    {
+      "id": "USDA-0",
+      "title": "USDA 0% down, $300,000 (0.35% annual fee, full term)",
+      "program": "USDA",
+      "price": 300000,
+      "downPct": "0",
+      "term": 30,
+      "rate": "6.625",
+      "url": "/cash-to-close?program=USDA&price=300000&down=0&term=30&rate=6.625",
+      "expected": {
+        "apr": "7.290%"
+      },
+      "_documentation": {
+        "exactApr": "7.285507",
+        "miRatePct": "0.35",
+        "miMonths": 360,
+        "baseLoan": "300000.00",
+        "amountFinanced": "296185.05"
+      }
+    },
+    {
+      "id": "VA-first-0",
+      "title": "VA first use, 0% down, $400,000 (2.15% funding fee, no MI)",
+      "program": "VA",
+      "price": 400000,
+      "downPct": "0",
+      "term": 30,
+      "rate": "6.625",
+      "url": "/cash-to-close?program=VA&price=400000&down=0&term=30&rate=6.625",
+      "expected": {
+        "apr": "6.930%"
+      },
+      "_documentation": {
+        "exactApr": "6.934173",
+        "miRatePct": "0",
+        "miMonths": 0,
+        "baseLoan": "400000.00",
+        "amountFinanced": "395878.38"
+      }
+    }
+  ]
+}

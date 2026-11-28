@@ -5,6 +5,7 @@ import { ContactCard } from "../components/homepage/ContactCard";
 import { CASH_STATE_DEFAULT_TAX_RATES, CASH_STATE_METROS, ALL_STATES_LIST } from "../data/taxRates";
 import { fmt, withAlpha } from "../utils/format";
 import { calculateAPR } from "../utils/math";
+import { resolveProgram, vaFeeRate } from "../utils/mortgageMath";
 import { CashToCloseIcon } from "../components/icons";
 import { ToolLockup } from "../components/ToolLockup";
 import { MobileToolbar } from "../components/MobileToolbar";
@@ -272,18 +273,16 @@ export function CashToClosePage() {
   const handlePointsPctChange = (v) => { setDiscountPointsPct(v); setDiscountPointsDollar(Math.round(baseLoan * (v / 100))); };
   const handlePointsDollarChange = (v) => { setDiscountPointsDollar(v); setDiscountPointsPct(baseLoan > 0 ? Math.round((v / baseLoan) * 100000) / 1000 : 0); };
 
-  // Upfront fees (financed)
-  let upfrontFee = 0, upfrontLabel = "";
-  if (program === "FHA") { upfrontFee = baseLoan * 0.0175; upfrontLabel = "UFMIP (1.75%)"; }
-  if (program === "VA") {
-    if (vaUsage === "exempt") { upfrontFee = 0; }
-    else {
-      const feeRate = vaUsage === "first" ? (downPct < 5 ? 2.15 : downPct < 10 ? 1.5 : 1.25) : (downPct < 5 ? 3.3 : downPct < 10 ? 1.5 : 1.25);
-      upfrontFee = baseLoan * (feeRate / 100);
-      upfrontLabel = `VA Funding Fee (${feeRate}%)`;
-    }
-  }
-  if (program === "USDA") { upfrontFee = baseLoan * 0.01; upfrontLabel = "USDA Guarantee Fee (1.00%)"; }
+  // Program rules (upfront fee, annual MI rate) come from the shared module, the
+  // same one the calculator, PreQual and Rent vs Own use. A separate copy here
+  // missed the FHA MIP fix once (QA_DEFECT_LOG.md D-9). Labels stay page-specific.
+  const programRules = resolveProgram({ program, price: homePrice, downPct, downAmt, vaUsage, term });
+  const upfrontFee = programRules.upfront;
+  const upfrontLabel =
+    program === "FHA" ? "UFMIP (1.75%)" :
+    program === "VA" && upfrontFee > 0 ? `VA Funding Fee (${vaFeeRate(vaUsage, downPct)}%)` :
+    program === "USDA" ? "USDA Guarantee Fee (1.00%)" :
+    "";
   const totalLoan = baseLoan + upfrontFee;
 
   // Lender fees (editable)
@@ -516,20 +515,14 @@ export function CashToClosePage() {
   // VA: no monthly MI ever.
   let aprMonthlyMI = 0;
   let aprMiMonths = 0;
-  if (program === "FHA") {
-    // FHA monthly MIP rate: 0.55% if <5% down, 0.50% if 5%+ down (matches our standard)
-    const fhaMipRate = downPct < 5 ? 0.0055 : 0.0050;
-    aprMonthlyMI = (baseLoan * fhaMipRate) / 12;
-    aprMiMonths = downPct < 10 ? term * 12 : 132; // life of loan vs 11 years
-  } else if (program === "Conventional" && downPct < 20) {
-    // Conv PMI: tiered by down payment (matches calculator logic)
-    const convPmiRate = downPct < 5 ? 0.0052 : downPct < 10 ? 0.0037 : 0.0027;
-    aprMonthlyMI = (baseLoan * convPmiRate) / 12;
-    aprMiMonths = 120; // ~10 years to 78% LTV at typical amortization
-  } else if (program === "USDA") {
-    // USDA annual fee: 0.35% of base loan, paid monthly for life of loan
-    aprMonthlyMI = (baseLoan * 0.0035) / 12;
-    aprMiMonths = term * 12; // life of loan, always
+  // The annual rate comes from programRules (HUD ML 2023-05 table for FHA: term,
+  // LTV and base loan). Only the duration is decided here.
+  if (programRules.miRate > 0) {
+    aprMonthlyMI = (baseLoan * (programRules.miRate / 100)) / 12;
+    aprMiMonths =
+      program === "FHA" ? (downPct < 10 ? term * 12 : 132) : // life of loan vs 11 years
+      program === "USDA" ? term * 12 :                       // life of loan, always
+      120;                                                   // Conventional: ~10 years to 78% LTV
   }
   // VA: aprMonthlyMI stays 0
 

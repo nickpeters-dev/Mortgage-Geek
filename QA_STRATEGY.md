@@ -196,6 +196,9 @@ eligibility answer is the costliest failure this site can have, so those get the
 
 ### Coverage today (Phase 1)
 
+For coverage by calculator, business rule and user workflow (and the known gaps), see
+QA_COVERAGE_MATRIX.md. The roadmap is in QA_ROADMAP.md.
+
 | Spec | Tests | What it proves |
 |---|---|---|
 | `smoke.spec.ts` | 40 per browser project (80 total) | All 38 public routes: HTTP 200, no redirect, hydrates, one visible h1, own title survives hydration, no console errors or failed requests. Plus refresh on a nested route. |
@@ -208,11 +211,12 @@ eligibility answer is the costliest failure this site can have, so those get the
 | `calculator.programs.spec.ts` | 21 per browser project (42 total) | Down-payment boundary value analysis (10 edges) for all four programs, FHA annual MIP boundaries (base loan $726,200, 15-year LTV bands; D-5/D-6 regressions), FHA duration note, VA usage, USDA 30-year rule |
 | `calculator.inputs.spec.ts` | 8 per browser project (16 total) | Percent/dollar sync, clamping, formatting, empty field, D-7 regressions (Tab-and-type in both comma fields; caret editing unchanged) |
 | `prequal.fha-mip.spec.ts` | 3 per browser project (6 total) | D-6 regression in PreQual: standard, pinned-at-threshold and high-balance cases, plus an affordability invariant |
+| `cash-to-close.apr.spec.ts` | 7 per browser project (14 total) | Estimated APR against an independent Reg Z actuarial reference (`tests/reference/cash_to_close_apr.py`), all four programs; D-9 regression for the FHA MIP bands |
 | `known-defect-allowances.http.spec.ts` | 5 | Each allowance applies only with its evidence and rejects look-alikes |
 | `pwa-manifest.http.spec.ts` | 42 | D-3a regression: manifest served and valid, icons at declared sizes, launch and shortcut URLs load, linked from every public page, Geek Log manifest intact |
 | `pwa-manifest.spec.ts` | 1 (Chromium only; skipped on WebKit) | Chromium parses the linked manifest as a standalone app |
 
-Total: 289 tests plus 1 skip, about 60 seconds locally including the build.
+Total: 303 tests plus 1 skip, about 70 seconds locally including the build.
 
 Mutation checks (2026-11-24), each caught by the intended test: an injected `console.error`;
 a deleted page title; an undocumented NUL-byte page; the manifest moved back out of `public/` (43 failures); a missing image on a page carrying D-2

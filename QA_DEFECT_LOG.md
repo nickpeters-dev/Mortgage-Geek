@@ -29,6 +29,8 @@ is fixed or changes shape.
 | D-6 | FHA annual MIP ignores loan size: base loans over $726,200 charged the standard rate | High | Fixed (2026-11-25) | 2026-11-25: approved; fixed in the calculator, Rent vs Own and PreQual |
 | D-7 | Keyboard entry in comma-formatted fields appends instead of replacing (Chrome, Edge) | Medium | Fixed (2026-11-25) | 2026-11-25: approved |
 | D-8 | PreQual's default location resets to the first county in the list (Anderson County), not Nashville/Davidson | Medium | Open | Found while fixing D-6 |
+| D-9 | Cash to Close's estimated APR used the pre-fix FHA MIP rule (a separate copy of the program rules) | High | Fixed (2026-11-28) | 2026-11-28: owner approved the fix ("We should certainly address D-9"). Calculation only; no APR wording changed |
+| D-10 | Calculator, PreQual and Cash to Close loan limits for several non-TN metros are out of date (2024-era values labeled 2026) | Medium | Open | Found 2026-11-28 during the 2027 loan limits update. Fix together with the 2027 limits, pending approval |
 | R-6 | PreQual USDA rate never live; must equal FHA (owner's rule) | High | Fixed (2026-11-25) | 2026-11-25: USDA always matches FHA on every page |
 | R-1 | Rate API failure shows hardcoded rates credited to Mortgage News Daily | Medium | Open, fix needed | 2026-11-25: fall back to the last good (e.g. yesterday's) rate, dated. Backlog |
 | R-2 to R-5, R-7 | Other rate-source findings (see QA_RATE_SOURCES.md) | Low to Medium | Open, for reference | Backlog |
@@ -404,6 +406,65 @@ rules against their published source before writing expected values.
   calculator, and caps FHA at the baseline limit for a Nashville buyer.
 - **Resolution criteria:** PreQual starts on Nashville/Davidson (or the owner's chosen
   default) and only resets the metro when the visitor changes the state.
+
+## D-9: Cash to Close's estimated APR uses the pre-fix FHA MIP rule
+
+- **Severity:** High (a wrong estimated APR on a page aimed at borrowers). **Found:** 2026-11-25,
+  while mapping where each business rule is implemented (QA_COVERAGE_MATRIX.md).
+- **Where:** `src/pages/CashToClosePage.jsx:519-533`. Cash to Close imports nothing from
+  `src/utils/mortgageMath.js`. It keeps its own copy of the FHA MIP, conventional PMI, USDA
+  annual fee, and (lines 276-286) the upfront fee and VA funding fee tables. The D-5/D-6 fix
+  changed the shared module only, so this copy still has the old rule:
+  `downPct < 5 ? 0.0055 : 0.0050`. It ignores the term (15-year bands) and the
+  $726,200 high-balance threshold.
+- **Reproduction:** in Cash to Close, choose FHA, a $900,000 price, 10% down, 30 years. The APR
+  calculation uses 0.50% MIP ($337.50 a month). The calculator correctly shows 0.70%
+  ($472.50).
+- **Impact:** the estimated APR is understated for high-balance FHA loans and overstated for
+  15-year FHA loans. In one sample scenario ($810,000 base loan, 6.625%), the 0.70% premium
+  gives an APR about 0.16 percentage points higher than the 0.50% premium the page uses.
+- **Why the tests missed it:** Cash to Close has rate-source tests only; none of its numbers are
+  checked. The other copies (upfront fees, VA table, PMI tiers, USDA fee) match today's rules,
+  but they will drift the next time one changes.
+- **Measured before the fix** (independent reference, `tests/reference/cash_to_close_apr.py`):
+  FHA $900,000 at 10% down, 30 years: page 7.240%, correct 7.400%. FHA 15 years, 10% down:
+  page 7.070%, correct 6.630% (overstated by 0.44 points). FHA 15 years, 3.5% down: page
+  7.270%, correct 7.040%. Four control scenarios (FHA standard, Conventional, USDA, VA)
+  matched before and after.
+- **Fix (2026-11-28):** Cash to Close now takes the upfront fee and annual MI rate from
+  `resolveProgram` in `mortgageMath.js`; its own copies of the FHA, VA, USDA and PMI rules
+  are gone. Only the MI duration stays on the page. No visible wording changed.
+- **Regression tests:** `cash-to-close.apr.spec.ts`, 7 scenarios in both browsers. The 3 FHA
+  scenarios failed on the old code (red before green).
+- **Resolution criteria (met):** Cash to Close takes its program rules from
+  `mortgageMath.js` (one implementation). Regression tests check the APR against an
+  independent reference at the FHA boundaries. Any change to the APR wording goes through the
+  owner first (APR is a Regulation Z term).
+
+## D-10: Out-of-date loan limits for several metros in `src/data/taxRates.js`
+
+- **Severity:** Medium. **Found:** 2026-11-28 by the 2027 loan limits worker; checked again
+  against FHFA's 2026 county file (downloaded 2026-11-28).
+- **Where:** `src/data/taxRates.js`. These limits feed the calculator's "Over Loan Limit"
+  warning, PreQual's loan-limit cap and Cash to Close.
+- **Actual vs FHFA 2026 one-unit conforming limits:**
+
+  | Area | File | FHFA 2026 |
+  |---|---|---|
+  | LA, SF, Orange, Fairfax, Arlington, DC, Montgomery and Prince George's MD | $1,149,825 | $1,249,125 |
+  | NYC, Nassau, Westchester | $1,149,825 | $1,209,750 |
+  | San Diego | $1,006,250 | $1,104,000 |
+  | Boston/Suffolk, Middlesex | $914,250 | $962,550 |
+  | Seattle/King, Pierce, Snohomish | $1,029,250 | $1,063,750 |
+
+  Several FHA values are also off; the worker reported Salt Lake FHA $732,750 vs HUD CY2026
+  $637,100. Tennessee, Atlanta, Denver, Austin and the defaults match 2026.
+- **Impact:** in those metros, buyers near the limit are told they are over it, and PreQual
+  caps their buying power too low.
+- **Related:** O-5. FHFA's 2027 FAQ also states that VA loans have had no loan limit since
+  2020.
+- **Resolution criteria (proposed):** generate these values from the same FHFA and HUD
+  extracts as the TN map, with a test that pins each one to its source year.
 
 ## Observations (not defects)
 
