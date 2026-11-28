@@ -57,7 +57,8 @@ jobs:
       - name: Expected values are current (regenerate and compare)
         run: |
           python3 tests/reference/e2e_expected.py
-          git diff --exit-code tests/e2e/fixtures/expected.json
+          python3 tests/reference/cash_to_close_apr.py
+          git diff --exit-code tests/e2e/fixtures/expected.json tests/e2e/fixtures/apr_expected.json
       - name: Install Playwright browsers (Chromium, WebKit) and their system libraries
         run: npx playwright install --with-deps chromium webkit
       - name: Playwright suite (builds, serves, runs http + desktop + mobile projects)
