@@ -2,7 +2,10 @@
 // node:test unit suites (tests/*.test.mjs), which this config never touches.
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 4321;
+// E2E_PORT lets two checkouts run the suite at the same time on one machine
+// (QA_DEFECT_LOG.md T-2). With reuseExistingServer off, a shared port let one
+// run silently test the OTHER checkout's build, then fail when it shut down.
+const PORT = Number(process.env.E2E_PORT ?? 4321);
 const HTTP_SPECS = /.*\.http\.spec\.ts/;
 
 export default defineConfig({
