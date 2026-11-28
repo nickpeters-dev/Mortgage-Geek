@@ -25,12 +25,14 @@ is fixed or changes shape.
 | D-1 | Prerendering inserts NUL bytes before some multi-byte characters | Low | Deferred | No workaround. Fix with the React 19 upgrade; a React-only test verifies the upgrade |
 | D-4 | Two public pages have no `<h1>` | Low | Fixed (2026-11-25) | Approved: small isolated fix, no visual change |
 | T-1 | Test defect: page HTML read from the browser inspector cache (flaky on WebKit in CI) | Medium (test) | Fixed | Found by the flaky gate on its first CI run |
+| T-2 | Test defect: fixed test-server port; two checkouts running the suite at once test each other's build | Medium (test) | Fixed (2026-11-28) | Found running two Phase 2 branches in parallel |
 | D-5 | FHA annual MIP ignores loan term: 15-year loans charged the 30-year rate | Medium | Fixed (2026-11-25) | 2026-11-25: approved; fixed with D-6 |
 | D-6 | FHA annual MIP ignores loan size: base loans over $726,200 charged the standard rate | High | Fixed (2026-11-25) | 2026-11-25: approved; fixed in the calculator, Rent vs Own and PreQual |
 | D-7 | Keyboard entry in comma-formatted fields appends instead of replacing (Chrome, Edge) | Medium | Fixed (2026-11-25) | 2026-11-25: approved |
 | D-8 | PreQual's default location resets to the first county in the list (Anderson County), not Nashville/Davidson | Medium | Open | Found while fixing D-6 |
 | D-9 | Cash to Close's estimated APR used the pre-fix FHA MIP rule (a separate copy of the program rules) | High | Fixed (2026-11-28) | 2026-11-28: owner approved the fix ("We should certainly address D-9"). Calculation only; no APR wording changed |
 | D-10 | Calculator, PreQual and Cash to Close loan limits for several non-TN metros are out of date (2024-era values labeled 2026) | Medium | Open | Found 2026-11-28 during the 2027 loan limits update. Fix together with the 2027 limits, pending approval |
+| D-11 | PreQual's estimated APR assumes $4,100 lender fees and no prepaid interest; Cash to Close assumes $2,935 plus prepaid interest. The code says they match | Low | Open | Found 2026-11-28 in the PreQual review. APR assumption: owner decides (tripwire 2) |
 | R-6 | PreQual USDA rate never live; must equal FHA (owner's rule) | High | Fixed (2026-11-25) | 2026-11-25: USDA always matches FHA on every page |
 | R-1 | Rate API failure shows hardcoded rates credited to Mortgage News Daily | Medium | Open, fix needed | 2026-11-25: fall back to the last good (e.g. yesterday's) rate, dated. Backlog |
 | R-2 to R-5, R-7 | Other rate-source findings (see QA_RATE_SOURCES.md) | Low to Medium | Open, for reference | Backlog |
@@ -295,6 +297,21 @@ Proposed strategy (for review, not implemented):
   (smoke + D-2 tests x10) with zero failures; CI rerun on the branch.
 - **Regression test:** the suite itself; CI with `failOnFlakyTests` reports any recurrence.
 
+## T-2 (test defect): the test server's fixed port
+
+- **Severity:** Medium for the suite. **Found:** 2026-11-28, running the PreQual and
+  calculator Phase 2 branches at the same time in two worktrees. **Status:** Fixed.
+- **Symptom:** `page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:4321/...` partway
+  through a run, and results that did not match the code being tested.
+- **Root cause:** `playwright.config.ts` hardcoded port 4321. Both runs saw the port free while
+  building, both started a server, the second one's `listen` failed, and its run then tested
+  the **other checkout's build**, until that run ended and took the server with it.
+  `reuseExistingServer: false` does not help with a start-up race.
+- **Fix:** `E2E_PORT` (default 4321) picks the port. Parallel checkouts each use their own, for
+  example `E2E_PORT=4391 npx playwright test`.
+- **Lesson:** a test environment shared between runs is shared state, just like a shared
+  database. Isolation has to include the server, not only the browser context.
+
 ## D-5 and D-6: FHA annual MIP ignores the loan term and the loan size
 
 Found 2026-11-25 while building the Phase 2 reference calculations, by checking the program
@@ -466,6 +483,20 @@ rules against their published source before writing expected values.
 - **Resolution criteria (proposed):** generate these values from the same FHFA and HUD
   extracts as the TN map, with a test that pins each one to its source year.
 
+## D-11: PreQual and Cash to Close estimate APR with different fee assumptions
+
+- **Severity:** Low (both are labelled estimates). **Found:** 2026-11-28, PreQual review.
+- **Where:** `src/pages/PreQualPage.jsx`, `aprLenderFees = 995 + 910 + 800 + 1000 + 300 + 15 + 80`
+  ($4,100). Its comment says it "matches Cash to Close simulator", whose default lender fees
+  are 990 + 650 + 800 + 350 + 50 + 15 + 80 ($2,935). PreQual also leaves out prepaid interest,
+  which Cash to Close includes.
+- **Impact:** the same loan shows two different estimated APRs on two pages of the site.
+- **Not tested yet on purpose:** PreQual's APR has no regression test, because a test would
+  lock in one of two conflicting assumptions. Once the owner picks one, the PreQual APR gets
+  the same Reg Z reference test as Cash to Close (`cash_to_close_apr.py`).
+- **Resolution criteria (proposed):** one set of estimate assumptions, defined once and used by
+  both pages.
+
 ## Observations (not defects)
 
 - **O-1:** `src/pages/MainSite.jsx:20` and `src/pages/LearnPage.jsx:258` set `minHeight` twice
@@ -487,3 +518,14 @@ rules against their published source before writing expected values.
 - **O-6:** on the mobile layout, PreQual's program results are plain text blocks with no
   heading, button or region, so they cannot be reached by role or name (desktop has a
   "Loan results" region with named buttons). For the PreQual review.
+- **O-7:** PreQual rounds DTI to one decimal next to a two-decimal cap, so a result exactly
+  at the cap reads as over it: "Back-End DTI 57.0% / 56.99%" (actual 56.99%). Display only;
+  the math is right (asserted in `prequal.spec.ts`).
+- **O-8:** PreQual keeps its own copies of the VA funding fee table, the conventional PMI
+  tiers and the USDA fees (D-9 was the same pattern on Cash to Close). The values match the
+  shared module today, and `prequal.spec.ts` would catch a drift, but they should come from
+  `mortgageMath.js` (roadmap A1).
+- **O-9:** PreQual's "Run this scenario in Calculator" link carries the price, down payment,
+  term and program, but not the rate, tax area or VA usage. A borrower who changed any of
+  those sees a different payment in the calculator. Measured agreement when they are left at
+  the defaults: within $6 (`prequal.spec.ts`, hand-off test).

@@ -1,6 +1,6 @@
 # Coverage Matrix: Mortgage Geek
 
-Last updated 2026-11-28 (D-9 fixed). This file maps what we protect and what we
+Last updated 2026-11-28 (D-9 fixed; PreQual Phase 2). This file maps what we protect and what we
 don't. Test counts are deliberately left out: one test at a fee boundary is worth more than
 forty that load a page. Read this alongside QA_DEFECT_LOG.md and QA_RATE_SOURCES.md.
 
@@ -23,7 +23,7 @@ forty that load a page. Read this alongside QA_DEFECT_LOG.md and QA_RATE_SOURCES
 | Tool | Level | What is protected | Gaps, by business impact |
 |---|---|---|---|
 | Mortgage calculator `/calculator` | **Strong** | U: P&I, amortization, extra payments, MI end dates, program rules, payment solver. E: card totals and breakdowns against the reference (`calculator.math`), down-payment and FHA MIP boundaries, VA usage, USDA term rule (`calculator.programs`), input sync, clamping and keyboard entry (`calculator.inputs`), rate sources | Payment mode in the UI (A3); loan-limit warning (B6); hide-program persistence (B5); saved scenarios; Compare hand-off (E2-E4); mobile overflow (F1). All in the approved Phase 2 scope |
-| Pre-qualification `/prequal` | **Partial** | E: FHA MIP threshold, including the pinned-at-threshold case and an affordability invariant (`prequal.fha-mip`); USDA = FHA rate (R-6) | **DTI and purchasing power have no independent reference** (Phase 2); down-payment boundaries; D-8 default location; O-6 mobile roles; loan-limit capping |
+| Pre-qualification `/prequal` | **Strong** | E: DTI payment limits, purchasing power, loan, down payment, financed fee, MI and comfortable range against an independent reference for 17 scenarios (`prequal`); minimum down and USDA income-cap boundaries; Conventional PMI tier edges; loan-limit cap (Nashville); hand-off to the calculator agrees within $6; FHA MIP threshold (`prequal.fha-mip`); USDA = FHA rate (R-6) | Estimated APR (D-11: assumptions conflict); VA loan limit (O-5); dollar-mode down payment; D-8 and O-6 open |
 | Cash to Close `/cash-to-close` | **Partial** | E: rate source labels (`rate-sources`); estimated APR against an independent Reg Z reference for all four programs, including the FHA MIP bands (`cash-to-close.apr`, D-9 regression). Program rules now come from `mortgageMath.js` | Closing costs, about 50 state transfer-tax rules, prepaids and escrow are not checked. Highest-impact gap outside Phase 2 |
 | Rent vs Own `/rent-vs-own` | **Strong** (math), **Smoke** (UI) | U+P: edge cases against the Python reference, model invariants, MI timing, agreement with the calculator | No E2E test of the page's inputs or displayed results |
 | Compare `/compare` | **Smoke** | Loads and hydrates | Hand-off from the calculator; displayed values |
@@ -49,7 +49,8 @@ Type tells you how a rule goes stale:
 | Conventional PMI tiers 0.52 / 0.37 / 0.27% | Assumption (varies by credit score and MI company) | Site estimate | `mortgageMath.js` | U, E | Assumption is not disclosed as such everywhere it is used (review) |
 | Minimum down payment (Conv 3%, FHA 3.5%, VA/USDA 0%) | Regulatory (agency guides) | Fannie/Freddie, HUD 4000.1, VA, USDA | `mortgageMath.js`, page logic | U, E (BVA) | PreQual not covered |
 | USDA 30-year only | Regulatory | USDA | Calculator page logic | E | PreQual not covered |
-| DTI limits per program (front and back) | Assumption (typical AUS approvals at stated FICO) | Owner's lending experience | `PreQualPage.jsx:193-209` | **None** | Phase 2 reference tests |
+| USDA household income cap $119,850 (1-4 persons, most areas) | **Annual** (USDA publishes new limits each year) | As printed on the page, FY2026; **no USDA citation yet** | `PreQualPage.jsx` (`USDA_INCOME_CAP_ANNUAL`) | E (`prequal`, $9,987 and $9,988 a month) | Needs a USDA RD source and a yearly review; higher limits in some counties are not modeled |
+| DTI limits per program (front and back) | Assumption (typical AUS approvals at stated FICO) | Owner's lending experience | `PreQualPage.jsx:193-209` | E (`prequal`, exact payment limits) | The limits themselves need the owner's golden cases (A4) |
 | Student loan 0.5% qualifying payment | Regulatory (FHA; others differ) | HUD 4000.1 | PreQual text only | None | Confirm per program |
 | Conforming and FHA county loan limits | **Annual** | FHFA CLL, HUD FHA limits (CY2026) | `src/data/taxRates.js`, `src/data/tnLoanLimits2026.js` | None of the values | **The 2027 update is due now:** FHFA announced the 2026 limits on 2025-11-25. No test or reminder catches a stale year |
 | VA county loan limits | Regulatory | VA (see O-5) | Calculator "Over Loan Limit" | E (incidental) | **O-5**: full-entitlement veterans have no limit since 2020; verify |
@@ -68,7 +69,7 @@ Type tells you how a rule goes stale:
 | Shared calculator link with parameters | **Strong** | E `calculator.math` (A2) | None |
 | Rate API down, partial or stale | **Partial** | E `rate-sources` | Real `/api/rates` contract untested (always mocked); O-2 drift unseen |
 | Calculator to Compare | **None** | | Phase 2 (E2-E4) |
-| PreQual result to next step | **None** | | Not yet inventoried |
+| PreQual result to the calculator | **Strong** | E (`prequal`, hand-off test) | Rate, tax area and VA usage are not carried over (O-9) |
 | Contact and apply links (lead capture) | **None** | | Outbound links not checked; a broken one loses the lead silently |
 | Install as an app | **Partial** | H `pwa-manifest`, E (Chromium) | Service worker deliberately off (D-3b) |
 | Hydration health on every page | **Weak** | `known-defect-allowances` | **D-2 allowances can hide new hydration errors**; D-2 is next after Phase 2 |

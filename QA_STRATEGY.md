@@ -212,11 +212,12 @@ QA_COVERAGE_MATRIX.md. The roadmap is in QA_ROADMAP.md.
 | `calculator.inputs.spec.ts` | 8 per browser project (16 total) | Percent/dollar sync, clamping, formatting, empty field, D-7 regressions (Tab-and-type in both comma fields; caret editing unchanged) |
 | `prequal.fha-mip.spec.ts` | 3 per browser project (6 total) | D-6 regression in PreQual: standard, pinned-at-threshold and high-balance cases, plus an affordability invariant |
 | `cash-to-close.apr.spec.ts` | 7 per browser project (14 total) | Estimated APR against an independent Reg Z actuarial reference (`tests/reference/cash_to_close_apr.py`), all four programs; D-9 regression for the FHA MIP bands |
+| `prequal.spec.ts` | 68 per browser project (136 total, 2 skipped by design) | DTI limits and purchasing power for all four programs against an independent reference (`tests/reference/prequal_expected.py`) with a stated $2 rounding tolerance; minimum down, USDA income cap and PMI tier boundaries; loan-limit cap; PreQual to calculator hand-off; D-8 characterization |
 | `known-defect-allowances.http.spec.ts` | 5 | Each allowance applies only with its evidence and rejects look-alikes |
 | `pwa-manifest.http.spec.ts` | 42 | D-3a regression: manifest served and valid, icons at declared sizes, launch and shortcut URLs load, linked from every public page, Geek Log manifest intact |
 | `pwa-manifest.spec.ts` | 1 (Chromium only; skipped on WebKit) | Chromium parses the linked manifest as a standalone app |
 
-Total: 303 tests plus 1 skip, about 70 seconds locally including the build.
+Total: 439 tests plus 5 skips (1 Chromium-only, 4 not asserted by design), about 90 seconds locally including the build.
 
 Mutation checks (2026-11-24), each caught by the intended test: an injected `console.error`;
 a deleted page title; an undocumented NUL-byte page; the manifest moved back out of `public/` (43 failures); a missing image on a page carrying D-2
