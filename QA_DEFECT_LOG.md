@@ -30,6 +30,7 @@ is fixed or changes shape.
 | D-7 | Keyboard entry in comma-formatted fields appends instead of replacing (Chrome, Edge) | Medium | Fixed (2026-11-25) | 2026-11-25: approved |
 | D-8 | PreQual's default location resets to the first county in the list (Anderson County), not Nashville/Davidson | Medium | Open | Found while fixing D-6 |
 | D-9 | Cash to Close's estimated APR used the pre-fix FHA MIP rule (a separate copy of the program rules) | High | Fixed (2026-11-28) | 2026-11-28: owner approved the fix ("We should certainly address D-9"). Calculation only; no APR wording changed |
+| D-10 | Calculator, PreQual and Cash to Close loan limits for several non-TN metros are out of date (2024-era values labeled 2026) | Medium | Open | Found 2026-11-28 during the 2027 loan limits update. Fix together with the 2027 limits, pending approval |
 | R-6 | PreQual USDA rate never live; must equal FHA (owner's rule) | High | Fixed (2026-11-25) | 2026-11-25: USDA always matches FHA on every page |
 | R-1 | Rate API failure shows hardcoded rates credited to Mortgage News Daily | Medium | Open, fix needed | 2026-11-25: fall back to the last good (e.g. yesterday's) rate, dated. Backlog |
 | R-2 to R-5, R-7 | Other rate-source findings (see QA_RATE_SOURCES.md) | Low to Medium | Open, for reference | Backlog |
@@ -439,6 +440,31 @@ rules against their published source before writing expected values.
   `mortgageMath.js` (one implementation). Regression tests check the APR against an
   independent reference at the FHA boundaries. Any change to the APR wording goes through the
   owner first (APR is a Regulation Z term).
+
+## D-10: Out-of-date loan limits for several metros in `src/data/taxRates.js`
+
+- **Severity:** Medium. **Found:** 2026-11-28 by the 2027 loan limits worker; checked again
+  against FHFA's 2026 county file (downloaded 2026-11-28).
+- **Where:** `src/data/taxRates.js`. These limits feed the calculator's "Over Loan Limit"
+  warning, PreQual's loan-limit cap and Cash to Close.
+- **Actual vs FHFA 2026 one-unit conforming limits:**
+
+  | Area | File | FHFA 2026 |
+  |---|---|---|
+  | LA, SF, Orange, Fairfax, Arlington, DC, Montgomery and Prince George's MD | $1,149,825 | $1,249,125 |
+  | NYC, Nassau, Westchester | $1,149,825 | $1,209,750 |
+  | San Diego | $1,006,250 | $1,104,000 |
+  | Boston/Suffolk, Middlesex | $914,250 | $962,550 |
+  | Seattle/King, Pierce, Snohomish | $1,029,250 | $1,063,750 |
+
+  Several FHA values are also off; the worker reported Salt Lake FHA $732,750 vs HUD CY2026
+  $637,100. Tennessee, Atlanta, Denver, Austin and the defaults match 2026.
+- **Impact:** in those metros, buyers near the limit are told they are over it, and PreQual
+  caps their buying power too low.
+- **Related:** O-5. FHFA's 2027 FAQ also states that VA loans have had no loan limit since
+  2020.
+- **Resolution criteria (proposed):** generate these values from the same FHFA and HUD
+  extracts as the TN map, with a test that pins each one to its source year.
 
 ## Observations (not defects)
 
