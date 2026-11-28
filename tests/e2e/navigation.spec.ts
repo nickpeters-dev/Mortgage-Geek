@@ -36,16 +36,17 @@ test("Learning Hub topic, then the calculator, then Back returns to the same top
   await hydrated(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mortgage Calculator");
 
+  // No hydration wait after Back or Forward: the URL, the heading and the
+  // scroll position are all there in the served page, and nothing is typed.
   await page.goBack();
   await expect(page).toHaveURL(/\/learn#costs$/);
-  await hydrated(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mortgages, demystified.");
   await expect(topic).toBeInViewport();
 
   // And Forward goes to the calculator again.
   await page.goForward();
   await expect(page).toHaveURL(/\/calculator$/);
-  await hydrated(page);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mortgage Calculator");
 });
 
 test("calculator, then the Learning Hub link, then Back keeps the programs the visitor hid", async ({ page }) => {
@@ -59,6 +60,7 @@ test("calculator, then the Learning Hub link, then Back keeps the programs the v
   await hydrated(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mortgages, demystified.");
 
+  // The saved selection is restored after hydration, so this one waits for it.
   await page.goBack();
   await expect(page).toHaveURL(/\/calculator$/);
   await hydrated(page);
