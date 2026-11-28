@@ -1,29 +1,43 @@
 /**
  * Tennessee Loan Limits 2026 data
  *
+ * GENERATED FILE. Do not edit by hand. Built by scripts/build-tn-loan-limits.py
+ * from the extracts in scripts/data/ (sources and dates in scripts/data/README.md).
+ *
  * Single source of truth for the TN Loan Limits deep dive.
  *
  * ANNUAL UPDATE PLAYBOOK (each November/December):
- * 1. Download new HUD FHA spreadsheet from entp.hud.gov/idapp/html/hicostlook.cfm
- * 2. Download new FHFA conforming limits CSV from fhfa.gov/data/conforming-loan-limit
- * 3. Re-run the data assembly script (see /scripts/build-tn-data.py)
- * 4. Replace this file's data with the new file
- * 5. Update the year reference in TNLoanLimitsPage.jsx (3 visible spots) and SEOHead title
- * 6. Update sitemap.xml lastmod date
+ * 1. FHFA (late November): download the full county list from
+ *    fhfa.gov/data/conforming-loan-limit and run
+ *    `python3 scripts/build-tn-loan-limits.py extract-fhfa YEAR <file>`.
+ * 2. HUD (usually December): download cyYEAR-forward-limits.txt from
+ *    hud.gov/pub/chums/file_layouts.html and run
+ *    `python3 scripts/build-tn-loan-limits.py extract-hud YEAR <file>`.
+ * 3. Add the new year's national floor/ceiling (from the FHFA release and the
+ *    HUD Mortgagee Letter) to the bounds tables in the script and in
+ *    tests/tnLoanLimits.test.mjs, and record the sources in scripts/data/README.md.
+ * 4. Run `python3 scripts/build-tn-loan-limits.py build --year YEAR`. It writes
+ *    src/data/tnLoanLimitsYEAR.js; point src/components/TNLoanLimitsMap.jsx and
+ *    tests/tnLoanLimits.test.mjs at it and delete the old year's file.
+ * 5. Update the year references and figures in src/pages/TNLoanLimitsPage.jsx
+ *    (meta export, body copy, sources list) and the map's aria labels.
+ * 6. Update the sitemap.xml lastmod date, then `npm run verify`.
  *
- * Data sources verified: FHFA 2026 CLL announced 11/25/2025; HUD FHA CY2026.
+ * Data sources: FHFA 2026 Conforming Loan Limit Values (FullCountyLoanLimitList2026_HERA-BASED_FINAL_FLAT), announced 11/25/2025; HUD CY2026 FHA forward limits (hud.gov/pub/chums/cy2026-forward-limits.txt), Mortgagee Letter 2025-23 dated 12/11/2025.
  */
 
 export const tnLoanLimitsData = {
   "metadata": {
     "state": "TN",
     "year": 2026,
+    "conforming_year": 2026,
+    "fha_year": 2026,
     "svg_viewbox": "0 0 1000 242",
     "svg_width": 1000,
     "svg_height": 242,
     "data_sources": {
-      "fha": "HUD entp.hud.gov/idapp/html/hicostlook.cfm (CY2026)",
-      "conforming": "FHFA 2026 Conforming Loan Limit Values, announced 11/25/2025"
+      "fha": "HUD CY2026 FHA forward limits (hud.gov/pub/chums/cy2026-forward-limits.txt), Mortgagee Letter 2025-23 dated 12/11/2025",
+      "conforming": "FHFA 2026 Conforming Loan Limit Values (FullCountyLoanLimitList2026_HERA-BASED_FINAL_FLAT), announced 11/25/2025"
     }
   },
   "counties": [
