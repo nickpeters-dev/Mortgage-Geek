@@ -29,7 +29,7 @@ is fixed or changes shape.
 | D-6 | FHA annual MIP ignores loan size: base loans over $726,200 charged the standard rate | High | Fixed (2026-11-25) | 2026-11-25: approved; fixed in the calculator, Rent vs Own and PreQual |
 | D-7 | Keyboard entry in comma-formatted fields appends instead of replacing (Chrome, Edge) | Medium | Fixed (2026-11-25) | 2026-11-25: approved |
 | D-8 | PreQual's default location resets to the first county in the list (Anderson County), not Nashville/Davidson | Medium | Open | Found while fixing D-6 |
-| D-9 | Cash to Close's estimated APR uses the pre-fix FHA MIP rule (a separate copy of the program rules) | High | Open | Found 2026-11-25 while building the business rules inventory. APR is a regulated disclosure term: fix wording and approach need owner review (CLAUDE.md tripwire 2) |
+| D-9 | Cash to Close's estimated APR used the pre-fix FHA MIP rule (a separate copy of the program rules) | High | Fixed (2026-11-28) | 2026-11-28: owner approved the fix ("We should certainly address D-9"). Calculation only; no APR wording changed |
 | R-6 | PreQual USDA rate never live; must equal FHA (owner's rule) | High | Fixed (2026-11-25) | 2026-11-25: USDA always matches FHA on every page |
 | R-1 | Rate API failure shows hardcoded rates credited to Mortgage News Daily | Medium | Open, fix needed | 2026-11-25: fall back to the last good (e.g. yesterday's) rate, dated. Backlog |
 | R-2 to R-5, R-7 | Other rate-source findings (see QA_RATE_SOURCES.md) | Low to Medium | Open, for reference | Backlog |
@@ -425,7 +425,17 @@ rules against their published source before writing expected values.
 - **Why the tests missed it:** Cash to Close has rate-source tests only; none of its numbers are
   checked. The other copies (upfront fees, VA table, PMI tiers, USDA fee) match today's rules,
   but they will drift the next time one changes.
-- **Resolution criteria (proposed, not approved):** Cash to Close takes its program rules from
+- **Measured before the fix** (independent reference, `tests/reference/cash_to_close_apr.py`):
+  FHA $900,000 at 10% down, 30 years: page 7.240%, correct 7.400%. FHA 15 years, 10% down:
+  page 7.070%, correct 6.630% (overstated by 0.44 points). FHA 15 years, 3.5% down: page
+  7.270%, correct 7.040%. Four control scenarios (FHA standard, Conventional, USDA, VA)
+  matched before and after.
+- **Fix (2026-11-28):** Cash to Close now takes the upfront fee and annual MI rate from
+  `resolveProgram` in `mortgageMath.js`; its own copies of the FHA, VA, USDA and PMI rules
+  are gone. Only the MI duration stays on the page. No visible wording changed.
+- **Regression tests:** `cash-to-close.apr.spec.ts`, 7 scenarios in both browsers. The 3 FHA
+  scenarios failed on the old code (red before green).
+- **Resolution criteria (met):** Cash to Close takes its program rules from
   `mortgageMath.js` (one implementation). Regression tests check the APR against an
   independent reference at the FHA boundaries. Any change to the APR wording goes through the
   owner first (APR is a Regulation Z term).

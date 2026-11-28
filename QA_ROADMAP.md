@@ -72,7 +72,7 @@ the owner needs to make.
 - Proposal: grow it into `src/data/businessRules` metadata, or a dedicated doc, with an
   *effective date* and a *last verified* date per rule. A CI check would then fail when an
   annual rule passes its review date.
-- The inventory has already paid off once: it found **D-9**. Cash to Close keeps a separate,
+- The inventory has already paid off once: it found **D-9** (fixed 2026-11-28). Cash to Close keeps a separate,
   stale copy of the program rules, and its estimated APR uses the pre-fix FHA MIP.
 - *Decision: approve D-9's fix approach (route Cash to Close through `mortgageMath.js`, plus
   APR regression tests); the format of the inventory.*
@@ -206,7 +206,7 @@ Any tool must be configured so it does not record these:
 
 The owner decides the order. This one is based on business impact:
 
-1. D-9 and A1, a wrong number that is live today.
+1. A1 (D-9 is fixed; the inventory format remains).
 2. A2, the 2027 loan limits (date-driven).
 3. B1 and B3, because a gate with a bypass and an unrehearsed rollback are the two biggest
    release risks.
