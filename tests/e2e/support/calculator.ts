@@ -20,11 +20,18 @@ export type Program = (typeof PROGRAMS)[number];
 
 export type CalcInputs = {
   price?: number;
+  // Tennessee county or metro, as the page names it (e.g. "Knoxville/Knox").
+  // Set right after the price: a location change recomputes the taxes.
+  metro?: string;
   downPct?: string | number;
+  // Down payment in dollars. Use instead of downPct when the base loan must be
+  // an exact dollar amount (the page derives the percent from it).
+  downAmt?: number;
   term?: 15 | 30;
   rates?: Partial<Record<Program, string | number>>;
   taxes?: number;
   insurance?: number;
+  hoa?: number;
 };
 
 export class CalculatorPage {
@@ -65,6 +72,8 @@ export class CalculatorPage {
   async set(inputs: CalcInputs) {
     const p = this.page;
     if (inputs.price !== undefined) await this.type(p.getByLabel("Home Price", { exact: true }), inputs.price);
+    if (inputs.metro !== undefined) await p.getByLabel("County or metro tax area").selectOption(inputs.metro);
+    if (inputs.downAmt !== undefined) await this.type(p.getByLabel("Down Payment $", { exact: true }), inputs.downAmt);
     if (inputs.downPct !== undefined) await this.type(p.getByLabel("Down Payment %", { exact: true }), inputs.downPct);
     if (inputs.term !== undefined) await p.getByLabel("Loan Term").selectOption(String(inputs.term));
     for (const [program, rate] of Object.entries(inputs.rates ?? {})) {
@@ -72,6 +81,67 @@ export class CalculatorPage {
     }
     if (inputs.taxes !== undefined) await this.type(p.getByLabel("Monthly Amount", { exact: true }), inputs.taxes);
     if (inputs.insurance !== undefined) await this.type(p.getByLabel("Homeowners Ins. (est.)", { exact: true }), inputs.insurance);
+    if (inputs.hoa !== undefined) {
+      const hoa = p.getByLabel("Monthly HOA Dues (optional)", { exact: true });
+      if (!(await hoa.isVisible())) await p.getByRole("button", { name: "+ Add HOA Dues (optional)" }).click();
+      await this.type(hoa, inputs.hoa);
+    }
+  }
+
+  // "Start with" Price or Payment (a radio group).
+  async setMode(mode: "Price" | "Payment") {
+    const radio = this.page.getByRole("radiogroup", { name: "Calculator mode" }).getByRole("radio", { name: mode, exact: true });
+    await radio.click();
+    await expect(radio).toBeChecked();
+  }
+
+  async setTargetPayment(amount: number) {
+    await this.type(this.page.getByLabel("Target Monthly Payment", { exact: true }), amount);
+  }
+
+  // Payment mode: the solved price box under the target field, and the
+  // "at about $X/mo" line that states the payment at that rounded price.
+  get estimatedPrice(): Locator {
+    return this.row(this.page.locator("main"), "Estimated purchase price");
+  }
+
+  get estimatedPriceNote(): Locator {
+    return this.page.locator("main").getByText(/^at about \$[\d,]+\/mo$/);
+  }
+
+  // Payment mode: the price each card solved for itself ("Purchase price ~$X").
+  solvedPrice(program: Program): Locator {
+    return this.row(this.card(program), "Purchase price");
+  }
+
+  // The show/hide toggle for one program at the top of the inputs. Its name
+  // says the state: "FHA — visible, click to hide".
+  programToggle(program: Program): Locator {
+    return this.page
+      .getByRole("group", { name: "Select programs to compare" })
+      .getByRole("button", { name: new RegExp(`^${program} — (visible|hidden)`) });
+  }
+
+  // Select a program's card, the way a visitor taps it. Desktop cards are
+  // toggle buttons (aria-pressed); a selected mobile card shows "✓ Selected".
+  async select(program: Program) {
+    const card = this.card(program);
+    if (this.isDesktop) {
+      if ((await card.getAttribute("aria-pressed")) !== "true") await card.click();
+      await expect(card).toHaveAttribute("aria-pressed", "true");
+    } else {
+      await expect(card).toBeVisible();
+      if (!(await card.getByText("✓ Selected").isVisible())) await card.click();
+      await expect(card.getByText("✓ Selected")).toBeVisible();
+    }
+  }
+
+  // Select the program and press its "Save to Loan Comparison" button (in the
+  // detail panel on desktop, inside the selected card on mobile).
+  async saveToComparison(program: Program) {
+    await this.select(program);
+    const scope = this.isDesktop ? this.page.getByRole("region", { name: `${program} payment details` }) : this.card(program);
+    await scope.getByRole("button", { name: /Save( \w+)? to Loan Comparison/ }).click();
   }
 
   // The result cards, as opposed to the program show/hide toggles at the top,
