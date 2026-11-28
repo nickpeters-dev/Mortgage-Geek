@@ -33,6 +33,7 @@ is fixed or changes shape.
 | D-9 | Cash to Close's estimated APR used the pre-fix FHA MIP rule (a separate copy of the program rules) | High | Fixed (2026-11-28) | 2026-11-28: owner approved the fix ("We should certainly address D-9"). Calculation only; no APR wording changed |
 | D-10 | Calculator, PreQual and Cash to Close loan limits for several non-TN metros are out of date (2024-era values labeled 2026) | Medium | Open | Found 2026-11-28 during the 2027 loan limits update. Fix together with the 2027 limits, pending approval |
 | D-11 | PreQual's estimated APR assumes $4,100 lender fees and no prepaid interest; Cash to Close assumes $2,935 plus prepaid interest. The code says they match | Low | Open | Found 2026-11-28 in the PreQual review. APR assumption: owner decides (tripwire 2) |
+| D-12 | Maury and Robertson counties (Nashville MSA) get national default loan limits instead of $1,029,250 | Medium | Open | Found 2026-11-28 by the Phase 2 loan-limit tests; tests ready as `test.fixme` |
 | R-6 | PreQual USDA rate never live; must equal FHA (owner's rule) | High | Fixed (2026-11-25) | 2026-11-25: USDA always matches FHA on every page |
 | R-1 | Rate API failure shows hardcoded rates credited to Mortgage News Daily | Medium | Open, fix needed | 2026-11-25: fall back to the last good (e.g. yesterday's) rate, dated. Backlog |
 | R-2 to R-5, R-7 | Other rate-source findings (see QA_RATE_SOURCES.md) | Low to Medium | Open, for reference | Backlog |
@@ -497,6 +498,24 @@ rules against their published source before writing expected values.
 - **Resolution criteria (proposed):** one set of estimate assumptions, defined once and used by
   both pages.
 
+## D-12: Maury and Robertson counties get the national default loan limits
+
+- **Severity:** Medium. **Found:** 2026-11-28 by the Phase 2 loan-limit tests (B6). Checked
+  against FHFA's 2026 county file: both counties are in the Nashville MSA (CBSA 34980) at
+  $1,029,250 conforming. HUD CY2026 gives the same FHA limit.
+- **Reproduction:** /calculator, Tennessee, Maury County, price $1,000,000, down payment
+  $100,000.
+- **Expected:** no warning (base loan $900,000 is under $1,029,250).
+- **Actual:** "Over Loan Limit" on Conventional ($832,750), FHA ($541,287) and VA. Robertson
+  County is the same.
+- **Cause:** in `src/data/taxRates.js` the two entries have no `limits`, so the national
+  defaults apply. Rutherford, Sumner, Williamson and Wilson carry `NASH_MSA_LIMITS`.
+- **Impact:** buyers in two Nashville-area counties are told they are over the limit when
+  they are not. PreQual reads the same table, so it caps their buying power too low.
+- **Resolution criteria:** the same fix as D-10. Generate the metro limits from the FHFA and
+  HUD extracts. The two `test.fixme` tests in `calculator.ui.spec.ts` then become regular
+  tests.
+
 ## Observations (not defects)
 
 - **O-1:** `src/pages/MainSite.jsx:20` and `src/pages/LearnPage.jsx:258` set `minHeight` twice
@@ -529,3 +548,11 @@ rules against their published source before writing expected values.
   term and program, but not the rate, tax area or VA usage. A borrower who changed any of
   those sees a different payment in the calculator. Measured agreement when they are left at
   the defaults: within $6 (`prequal.spec.ts`, hand-off test).
+- **O-10:** the over-limit card's "To Qualify" line rounds the down-payment percent to the
+  nearest 0.1%. "At least $70,750 (6.4%)" is right in dollars, but 6.4% of $1,100,000 still
+  leaves the loan over the limit. Should the percent round up? Owner's call.
+- **O-11:** the Learning Hub menu button's accessible name is "☰". Screen readers announce it
+  as a symbol; `aria-label="Open menu"` would fix it.
+- **O-12:** values typed into the calculator are lost after Back, because the page fully
+  reloads. Only the visible-programs choice persists. Under heavy load the calculator can
+  also stay unhydrated for several seconds after Back (related to D-2).

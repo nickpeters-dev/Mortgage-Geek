@@ -22,11 +22,11 @@ forty that load a page. Read this alongside QA_DEFECT_LOG.md and QA_RATE_SOURCES
 
 | Tool | Level | What is protected | Gaps, by business impact |
 |---|---|---|---|
-| Mortgage calculator `/calculator` | **Strong** | U: P&I, amortization, extra payments, MI end dates, program rules, payment solver. E: card totals and breakdowns against the reference (`calculator.math`), down-payment and FHA MIP boundaries, VA usage, USDA term rule (`calculator.programs`), input sync, clamping and keyboard entry (`calculator.inputs`), rate sources | Payment mode in the UI (A3); loan-limit warning (B6); hide-program persistence (B5); saved scenarios; Compare hand-off (E2-E4); mobile overflow (F1). All in the approved Phase 2 scope |
+| Mortgage calculator `/calculator` | **Strong** | U: P&I, amortization, extra payments, MI end dates, program rules, payment solver. E: card totals and breakdowns against the reference (`calculator.math`), payment mode against an independent solver, hidden-program persistence, loan-limit warning at the Davidson and Knox limits (`calculator.ui`), down-payment and FHA MIP boundaries, VA usage, USDA term rule (`calculator.programs`), input sync, clamping and keyboard entry (`calculator.inputs`), rate sources | Typed values do not survive Back (O-12); loan limits for Maury and Robertson (D-12) and several non-TN metros (D-10) are wrong in the data, not the tests |
 | Pre-qualification `/prequal` | **Strong** | E: DTI payment limits, purchasing power, loan, down payment, financed fee, MI and comfortable range against an independent reference for 17 scenarios (`prequal`); minimum down and USDA income-cap boundaries; Conventional PMI tier edges; loan-limit cap (Nashville); hand-off to the calculator agrees within $6; FHA MIP threshold (`prequal.fha-mip`); USDA = FHA rate (R-6) | Estimated APR (D-11: assumptions conflict); VA loan limit (O-5); dollar-mode down payment; D-8 and O-6 open |
 | Cash to Close `/cash-to-close` | **Partial** | E: rate source labels (`rate-sources`); estimated APR against an independent Reg Z reference for all four programs, including the FHA MIP bands (`cash-to-close.apr`, D-9 regression). Program rules now come from `mortgageMath.js` | Closing costs, about 50 state transfer-tax rules, prepaids and escrow are not checked. Highest-impact gap outside Phase 2 |
 | Rent vs Own `/rent-vs-own` | **Strong** (math), **Smoke** (UI) | U+P: edge cases against the Python reference, model invariants, MI timing, agreement with the calculator | No E2E test of the page's inputs or displayed results |
-| Compare `/compare` | **Smoke** | Loads and hydrates | Hand-off from the calculator; displayed values |
+| Compare `/compare` | **Strong** | E: saved scenarios arrive with every line matching the reference, the same APR, correct badge, persistence (`compare`) | Deleting and replacing saved scenarios (the 3-scenario cap) |
 | Geek Charts and Deep Dives (25 pages) | **Smoke** | E: every public route loads, hydrates, one h1, no console errors. H: prerendered HTML, manifest link | Chart data and figures are not checked (they are dated published content, a lower risk) |
 
 ## 2. Business rules
@@ -64,11 +64,13 @@ Type tells you how a rule goes stale:
 
 | Workflow | Level | Tests | Gap |
 |---|---|---|---|
+| In-app navigation and Back | **Strong** | E (`navigation`) | Typed calculator values are lost on Back (O-12) |
+| No sideways scrolling, every public page | **Strong** | E (`mobile-layout`, both widths) | None known |
 | Any public page: direct visit, refresh, shared link | **Strong** | E `smoke` (38 routes, 2 browsers), H `production-routing` | Against the build only, never production (roadmap: production smoke) |
 | Redirects, rewrites, unknown URL 404, case-sensitive paths | **Strong** | H `production-routing` | Vercel `headers` not modeled (QA_STRATEGY 4b) |
 | Shared calculator link with parameters | **Strong** | E `calculator.math` (A2) | None |
 | Rate API down, partial or stale | **Partial** | E `rate-sources` | Real `/api/rates` contract untested (always mocked); O-2 drift unseen |
-| Calculator to Compare | **None** | | Phase 2 (E2-E4) |
+| Calculator to Compare | **Strong** | E (`compare`) | None known |
 | PreQual result to the calculator | **Strong** | E (`prequal`, hand-off test) | Rate, tax area and VA usage are not carried over (O-9) |
 | Contact and apply links (lead capture) | **None** | | Outbound links not checked; a broken one loses the lead silently |
 | Install as an app | **Partial** | H `pwa-manifest`, E (Chromium) | Service worker deliberately off (D-3b) |

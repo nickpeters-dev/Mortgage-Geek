@@ -213,11 +213,15 @@ QA_COVERAGE_MATRIX.md. The roadmap is in QA_ROADMAP.md.
 | `prequal.fha-mip.spec.ts` | 3 per browser project (6 total) | D-6 regression in PreQual: standard, pinned-at-threshold and high-balance cases, plus an affordability invariant |
 | `cash-to-close.apr.spec.ts` | 7 per browser project (14 total) | Estimated APR against an independent Reg Z actuarial reference (`tests/reference/cash_to_close_apr.py`), all four programs; D-9 regression for the FHA MIP bands |
 | `prequal.spec.ts` | 68 per browser project (136 total, 2 skipped by design) | DTI limits and purchasing power for all four programs against an independent reference (`tests/reference/prequal_expected.py`) with a stated $2 rounding tolerance; minimum down, USDA income cap and PMI tier boundaries; loan-limit cap; PreQual to calculator hand-off; D-8 characterization |
+| `calculator.ui.spec.ts` | 7 per browser project (+2 `test.fixme` for D-12) | Payment mode against an independent Python solver (tolerance stated) and back to price mode; hidden programs persist across reloads and the last one cannot be hidden; loan-limit warning at, and $1 over, the Davidson limit and in Knox (FHFA 2026 and HUD CY2026 extracts) |
+| `compare.spec.ts` | 1 per browser project | Saved FHA and Conventional scenarios reach /compare with every line matching the reference, the same APR, the Lowest Payment badge on the right card, and persistence after reload |
+| `navigation.spec.ts` | 2 per browser project | Learning Hub topic, then calculator, then Back keeps the topic (hash and scroll); Forward works; calculator, then Learning Hub, then Back keeps hidden programs |
+| `mobile-layout.spec.ts` | 39 per browser project | No sideways scrolling on all 38 public routes; the calculator with maximum-length values keeps every card and input on screen |
 | `known-defect-allowances.http.spec.ts` | 5 | Each allowance applies only with its evidence and rejects look-alikes |
 | `pwa-manifest.http.spec.ts` | 42 | D-3a regression: manifest served and valid, icons at declared sizes, launch and shortcut URLs load, linked from every public page, Geek Log manifest intact |
 | `pwa-manifest.spec.ts` | 1 (Chromium only; skipped on WebKit) | Chromium parses the linked manifest as a standalone app |
 
-Total: 439 tests plus 5 skips (1 Chromium-only, 4 not asserted by design), about 90 seconds locally including the build.
+Total: 537 tests plus 9 skips (1 Chromium-only, 4 not asserted by design in PreQual, 4 `test.fixme` for D-12), about 2 minutes locally including the build.
 
 Mutation checks (2026-11-24), each caught by the intended test: an injected `console.error`;
 a deleted page title; an undocumented NUL-byte page; the manifest moved back out of `public/` (43 failures); a missing image on a page carrying D-2
