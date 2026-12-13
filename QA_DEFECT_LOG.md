@@ -31,9 +31,10 @@ is fixed or changes shape.
 | D-7 | Keyboard entry in comma-formatted fields appends instead of replacing (Chrome, Edge) | Medium | Fixed (2026-11-25) | 2026-11-25: approved |
 | D-8 | PreQual's default location resets to the first county in the list (Anderson County), not Nashville/Davidson | Medium | Open | Found while fixing D-6 |
 | D-9 | Cash to Close's estimated APR used the pre-fix FHA MIP rule (a separate copy of the program rules) | High | Fixed (2026-11-28) | 2026-11-28: owner approved the fix ("We should certainly address D-9"). Calculation only; no APR wording changed |
-| D-10 | Calculator, PreQual and Cash to Close loan limits for several non-TN metros are out of date (2024-era values labeled 2026) | Medium | Open | Found 2026-11-28 during the 2027 loan limits update. Fix together with the 2027 limits, pending approval |
+| D-10 | Calculator and PreQual loan limits for several non-TN metros are out of date (2024-era values labeled 2026) | Medium | Fixed (2026-12-13) | 2026-12-13: owner asked to update the loan limits across the site's math and tools. Limits now generated from the FHFA 2027 and HUD CY2027 county files |
 | D-11 | PreQual's estimated APR assumes $4,100 lender fees and no prepaid interest; Cash to Close assumes $2,935 plus prepaid interest. The code says they match | Low | Open | Found 2026-11-28 in the PreQual review. APR assumption: owner decides (tripwire 2) |
-| D-12 | Maury and Robertson counties (Nashville MSA) get national default loan limits instead of $1,029,250 | Medium | Open | Found 2026-11-28 by the Phase 2 loan-limit tests; tests ready as `test.fixme` |
+| D-12 | Maury and Robertson counties (Nashville MSA) get national default loan limits instead of the Nashville MSA limit | Medium | Fixed (2026-12-13) | Fixed with D-10; the `test.fixme` tests are now regular tests |
+| T-3 | Test defect: the Davidson at-limit scenario used a fixed price, so a higher limit left under 3% down and the cards showed the minimum-down message instead | Low (test) | Fixed (2026-12-13) | Found by the 2027 loan limits update |
 | R-6 | PreQual USDA rate never live; must equal FHA (owner's rule) | High | Fixed (2026-11-25) | 2026-11-25: USDA always matches FHA on every page |
 | R-1 | Rate API failure shows hardcoded rates credited to Mortgage News Daily | Medium | Open, fix needed | 2026-11-25: fall back to the last good (e.g. yesterday's) rate, dated. Backlog |
 | R-2 to R-5, R-7 | Other rate-source findings (see QA_RATE_SOURCES.md) | Low to Medium | Open, for reference | Backlog |
@@ -313,6 +314,22 @@ Proposed strategy (for review, not implemented):
 - **Lesson:** a test environment shared between runs is shared state, just like a shared
   database. Isolation has to include the server, not only the browser context.
 
+## T-3 (test defect): a loan-limit scenario that depended on the size of the limit
+
+- **Severity:** Low for the suite. **Found:** 2026-12-13, updating to the 2027 limits.
+  **Status:** Fixed.
+- **Symptom:** `davidson-at-limit` and `davidson-over-by-1` failed on desktop Chromium and
+  mobile WebKit: no monthly total on the Conventional card.
+- **Root cause:** the reference fixed the price at $1,100,000 and set the down payment to
+  price minus limit. With the limit at $1,086,750 that is $13,250 (1.2%), under the 3% and
+  3.5% minimums, so the cards correctly showed "Minimum 3% Down Required" and the limit
+  boundary was never reached. The application was right; the scenario was not.
+- **Fix:** `e2e_expected.py` derives the price from the limit (round up limit / 0.95 to the
+  next $10,000, $1,150,000 in 2027) and asserts the down payment is at least 5%, so a future
+  limit change cannot silently turn this into a minimum-down test.
+- **Lesson:** a boundary test should construct its inputs from the boundary, and assert the
+  other rules it relies on still hold, rather than hard-coding a number that was valid once.
+
 ## D-5 and D-6: FHA annual MIP ignores the loan term and the loan size
 
 Found 2026-11-25 while building the Phase 2 reference calculations, by checking the program
@@ -483,6 +500,17 @@ rules against their published source before writing expected values.
   2020.
 - **Resolution criteria (proposed):** generate these values from the same FHFA and HUD
   extracts as the TN map, with a test that pins each one to its source year.
+- **Correction:** Cash to Close does not read these limits (only its tax rates come from
+  `taxRates.js`); the affected tools are the Calculator and PreQual.
+- **Status:** Fixed 2026-12-13 (branch `data/loan-limits-2027`). `scripts/build-loan-limits.py`
+  cuts each location's county limits, and each state's lowest county limits, from the
+  national FHFA 2027 and HUD CY2027 files into committed CSVs and generates
+  `src/data/loanLimits.js`; `taxRates.js` no longer holds any limit. All 136 locations now get
+  their own county's limits (107 used to fall back to the national defaults; 31 of those are
+  above the defaults in 2027, e.g. Miami-Dade FHA $672,750, Bergen County $1,224,750 /
+  $1,283,100). States with no metro chosen use their lowest county limits (AK and HI
+  conforming $1,283,100, DC $1,283,100, RI $897,000). `tests/loanLimits.test.mjs` checks every
+  location against the extracts; injecting a wrong Maury FHA limit fails 2 of its tests.
 
 ## D-11: PreQual and Cash to Close estimate APR with different fee assumptions
 
@@ -512,9 +540,11 @@ rules against their published source before writing expected values.
   defaults apply. Rutherford, Sumner, Williamson and Wilson carry `NASH_MSA_LIMITS`.
 - **Impact:** buyers in two Nashville-area counties are told they are over the limit when
   they are not. PreQual reads the same table, so it caps their buying power too low.
-- **Resolution criteria:** the same fix as D-10. Generate the metro limits from the FHFA and
+- **Resolution criteria (met):** the same fix as D-10. Generate the metro limits from the FHFA and
   HUD extracts. The two `test.fixme` tests in `calculator.ui.spec.ts` then become regular
   tests.
+- **Status:** Fixed 2026-12-13 with D-10. Both counties now get $1,086,750 (2027), and the two
+  tests pass on all four projects.
 
 ## Observations (not defects)
 

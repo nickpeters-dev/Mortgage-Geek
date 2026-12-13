@@ -142,7 +142,7 @@ test.describe("B5: hidden programs stay hidden on this device", () => {
   });
 });
 
-test.describe("B6: loan-limit warning (Tennessee; FHFA 2026 and HUD CY2026)", () => {
+test.describe("B6: loan-limit warning (Tennessee; FHFA 2027 and HUD CY2027)", () => {
   // VA is not asserted: VA has had no county loan limit for borrowers with full
   // entitlement since 2020 (O-5, under review), yet the page shows VA "Over Loan
   // Limit" at the same limit as Conventional. USDA has no loan limit.

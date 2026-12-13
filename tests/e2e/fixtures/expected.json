@@ -1665,8 +1665,8 @@
         "id": "davidson-at-limit",
         "title": "base loan exactly the Davidson limit",
         "metro": "Nashville/Davidson",
-        "price": 1100000,
-        "downAmt": 13250,
+        "price": 1150000,
+        "downAmt": 63250,
         "expected": {
           "Conventional": {
             "over": false,
@@ -1684,20 +1684,20 @@
         "id": "davidson-over-by-1",
         "title": "base loan $1 over the Davidson limit",
         "metro": "Nashville/Davidson",
-        "price": 1100000,
-        "downAmt": 13249,
+        "price": 1150000,
+        "downAmt": 63249,
         "expected": {
           "Conventional": {
             "over": true,
             "limit": "$1,086,750",
             "loan": "$1,086,751",
-            "neededDown": "$13,250"
+            "neededDown": "$63,250"
           },
           "FHA": {
             "over": true,
             "limit": "$1,086,750",
             "loan": "$1,086,751",
-            "neededDown": "$13,250"
+            "neededDown": "$63,250"
           }
         }
       },
