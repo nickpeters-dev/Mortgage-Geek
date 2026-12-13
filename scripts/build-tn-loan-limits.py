@@ -62,8 +62,10 @@ FHA_BOUNDS = {
     # HUD Mortgagee Letter 2025-23, December 11, 2025 (CY2026 forward limits):
     # floor $541,287 (65% of $832,750), ceiling $1,249,125 (150% of $832,750).
     2026: (541287, 1249125),
-    # CY2027: not published by HUD as of 2026-11-28. Add the floor and ceiling
-    # from the CY2027 Mortgagee Letter here when it is issued.
+    # HUD Press Release No. 26-103, December 4, 2026 (CY2027 forward limits; no
+    # Mortgagee Letter was issued for them): floor $556,010 (65% of $855,400),
+    # ceiling $1,283,100 (150% of $855,400).
+    2027: (556010, 1283100),
 }
 
 CONFORMING_SOURCE = {
@@ -72,6 +74,7 @@ CONFORMING_SOURCE = {
 }
 FHA_SOURCE = {
     2026: "HUD CY2026 FHA forward limits (hud.gov/pub/chums/cy2026-forward-limits.txt), Mortgagee Letter 2025-23 dated 12/11/2025",
+    2027: "HUD CY2027 FHA forward limits (hud.gov/pub/chums/cy2027-forward-limits.txt), HUD Press Release No. 26-103 dated 12/04/2026",
 }
 
 HUD_FIELDS = [
@@ -271,7 +274,7 @@ def header(cy, fy):
  *    hud.gov/pub/chums/file_layouts.html and run
  *    `python3 scripts/build-tn-loan-limits.py extract-hud YEAR <file>`.
  * 3. Add the new year's national floor/ceiling (from the FHFA release and the
- *    HUD Mortgagee Letter) to the bounds tables in the script and in
+ *    HUD Mortgagee Letter or press release) to the bounds tables in the script and in
  *    tests/tnLoanLimits.test.mjs, and record the sources in scripts/data/README.md.
  * 4. Run `python3 scripts/build-tn-loan-limits.py build --year YEAR`. It writes
  *    src/data/tnLoanLimitsYEAR.js; point src/components/TNLoanLimitsMap.jsx and

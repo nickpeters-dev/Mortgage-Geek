@@ -234,13 +234,13 @@ export function HouseHackingPage() {
         <Para>
           {renderInline("**Buying more than one home with one benefit.** A lot of veterans think you only get to use your VA loan once. You don't. Through what's called **second-tier (bonus) entitlement**, you can keep your first VA-financed home (rent it out once you've met the occupancy requirement) and use your *remaining* entitlement to buy a second primary residence, often still with $0 down. Some veterans repeat this and end up owning two or three properties over time.")}
         </Para>
-        <Para noMargin>The math, using 2026 figures:</Para>
+        <Para noMargin>The math, using 2027 figures:</Para>
         <Bullets items={[
-          "2026 one-unit county limit (used for the entitlement calc even on multi-unit): **$832,750**",
-          "Total guaranty available: 25% of that, or **$208,187.50**",
+          "2027 one-unit county limit in most areas (used for the entitlement calc even on multi-unit): **$855,400**",
+          "Total guaranty available: 25% of that, or **$213,850**",
           "Say your first VA loan was $300,000, which uses $75,000 of entitlement",
-          "Remaining entitlement: **$133,187.50**",
-          "That supports a second zero-down VA loan up to about **$532,750** (remaining entitlement times four)",
+          "Remaining entitlement: **$138,850**",
+          "That supports a second zero-down VA loan up to about **$555,400** (remaining entitlement times four)",
         ]} />
         <Para noMargin>Two honest cautions on the multi-home play:</Para>
         <ol style={{ margin: "4px 0 16px 0", paddingLeft: 22 }}>
@@ -316,7 +316,7 @@ export function HouseHackingPage() {
         </div>
 
         <p style={{ fontSize: 11, color: P.warmGrayLight, lineHeight: 1.6, marginTop: 40, fontStyle: "italic" }}>
-          Sources: HUD Handbook 4000.1 (current version November 2025, Update 17), self-sufficiency test, multi-unit occupancy, and rental income; FHA Mortgagee Letter 2023-17, ADU rental income (75% / 50% / 30% cap); FHFA 2026 conforming loan limits and HUD 2026 FHA loan limits announcement; VA.gov home loan entitlement and limits (second-tier/bonus entitlement, $832,750 one-unit 2026 limit, occupancy) and the VA.gov funding fee chart (2.15% / 3.3%, exemptions, 2026 deductibility); Fannie Mae Selling Guide, 5% down owner-occupied 2-4 unit (effective November 18, 2023), rental income (B3-3.1), and HomeReady ADU/boarder income. All math Python-verified June 2026.
+          Sources: HUD Handbook 4000.1 (current version November 2025, Update 17), self-sufficiency test, multi-unit occupancy, and rental income; FHA Mortgagee Letter 2023-17, ADU rental income (75% / 50% / 30% cap); FHFA 2027 conforming loan limits and HUD 2027 FHA loan limits announcement; VA.gov home loan entitlement and limits (second-tier/bonus entitlement, $855,400 one-unit 2027 limit, occupancy) and the VA.gov funding fee chart (2.15% / 3.3%, exemptions, 2026 deductibility); Fannie Mae Selling Guide, 5% down owner-occupied 2-4 unit (effective November 18, 2023), rental income (B3-3.1), and HomeReady ADU/boarder income. All math Python-verified June 2026; VA entitlement example updated to the 2027 limits December 2026.
         </p>
 
       </article>

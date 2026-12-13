@@ -39,7 +39,7 @@ for (const s of data.scenarios) {
         expect(a.maxHousing, "max housing payment").toBe(e.maxHousing);
         // The mobile layout leaves out "Housing + Debts" when there are no debts.
         if (s.debts > 0 || a.housingPlusDebts !== null) expect(a.housingPlusDebts, "housing + debts").toBe(e.housingPlusDebts);
-        if (e.loanLimit) expect(a.loanLimit, "loan limit (FHFA / HUD 2026)").toBe(e.loanLimit);
+        if (e.loanLimit) expect(a.loanLimit, "loan limit (FHFA / HUD 2027)").toBe(e.loanLimit);
         expect(a.text).toContain(e.rate);
         // Which limit binds: "FRONT-END DTI ← BINDING" (desktop), "Back-End DTI ← binding" (mobile).
         // Loan limit: "Capped by Conventional loan limit" (desktop), "capped at loan limit" (mobile).

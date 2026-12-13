@@ -1644,20 +1644,20 @@
   "loanLimits": {
     "limits": {
       "Nashville/Davidson": {
-        "Conventional": 1029250,
-        "FHA": 1029250
+        "Conventional": 1086750,
+        "FHA": 1086750
       },
       "Knoxville/Knox": {
-        "Conventional": 832750,
-        "FHA": 541287
+        "Conventional": 855400,
+        "FHA": 556010
       },
       "Maury County": {
-        "Conventional": 1029250,
-        "FHA": 1029250
+        "Conventional": 1086750,
+        "FHA": 1086750
       },
       "Robertson County": {
-        "Conventional": 1029250,
-        "FHA": 1029250
+        "Conventional": 1086750,
+        "FHA": 1086750
       }
     },
     "cases": [
@@ -1665,18 +1665,18 @@
         "id": "davidson-at-limit",
         "title": "base loan exactly the Davidson limit",
         "metro": "Nashville/Davidson",
-        "price": 1100000,
-        "downAmt": 70750,
+        "price": 1150000,
+        "downAmt": 63250,
         "expected": {
           "Conventional": {
             "over": false,
-            "limit": "$1,029,250",
-            "loan": "$1,029,250"
+            "limit": "$1,086,750",
+            "loan": "$1,086,750"
           },
           "FHA": {
             "over": false,
-            "limit": "$1,029,250",
-            "loan": "$1,029,250"
+            "limit": "$1,086,750",
+            "loan": "$1,086,750"
           }
         }
       },
@@ -1684,20 +1684,20 @@
         "id": "davidson-over-by-1",
         "title": "base loan $1 over the Davidson limit",
         "metro": "Nashville/Davidson",
-        "price": 1100000,
-        "downAmt": 70749,
+        "price": 1150000,
+        "downAmt": 63249,
         "expected": {
           "Conventional": {
             "over": true,
-            "limit": "$1,029,250",
-            "loan": "$1,029,251",
-            "neededDown": "$70,750"
+            "limit": "$1,086,750",
+            "loan": "$1,086,751",
+            "neededDown": "$63,250"
           },
           "FHA": {
             "over": true,
-            "limit": "$1,029,250",
-            "loan": "$1,029,251",
-            "neededDown": "$70,750"
+            "limit": "$1,086,750",
+            "loan": "$1,086,751",
+            "neededDown": "$63,250"
           }
         }
       },
@@ -1710,14 +1710,14 @@
         "expected": {
           "Conventional": {
             "over": false,
-            "limit": "$832,750",
+            "limit": "$855,400",
             "loan": "$630,000"
           },
           "FHA": {
             "over": true,
-            "limit": "$541,287",
+            "limit": "$556,010",
             "loan": "$630,000",
-            "neededDown": "$158,713"
+            "neededDown": "$143,990"
           }
         }
       },
@@ -1730,12 +1730,12 @@
         "expected": {
           "Conventional": {
             "over": false,
-            "limit": "$1,029,250",
+            "limit": "$1,086,750",
             "loan": "$900,000"
           },
           "FHA": {
             "over": false,
-            "limit": "$1,029,250",
+            "limit": "$1,086,750",
             "loan": "$900,000"
           }
         }
@@ -1749,12 +1749,12 @@
         "expected": {
           "Conventional": {
             "over": false,
-            "limit": "$1,029,250",
+            "limit": "$1,086,750",
             "loan": "$900,000"
           },
           "FHA": {
             "over": false,
-            "limit": "$1,029,250",
+            "limit": "$1,086,750",
             "loan": "$900,000"
           }
         }

@@ -3,15 +3,13 @@
 // Calculator, Pre-Qual, and Cash to Close tools. When updating rates, update
 // here and all three tools will reflect the change.
 
-// 2026 loan limits (1-unit) referenced by SHARED_STATE_TAX_RATES metros.
-export const DEFAULT_LIMITS = { fha: 541287, conv: 832750, va: 832750 };
-export const NASH_MSA_LIMITS = { fha: 1029250, conv: 1029250, va: 1029250 };
-export const ATL_MSA_LIMITS = { fha: 718750, conv: 832750, va: 832750 };
+import { STATE_LIMITS, METRO_LIMITS } from "./loanLimits.js";
 
 // Used by PreQualPage and CalculatorPage. Rates are expressed as percentages
-// (e.g., 0.95 = 0.95% effective annual rate). Some metros include FHA/Conv/VA
-// loan limits for Pre-Qual's max-affordability calculation.
-export const SHARED_STATE_TAX_RATES = {
+// (e.g., 0.95 = 0.95% effective annual rate). Loan limits are not typed here:
+// withLoanLimits() below attaches them from src/data/loanLimits.js, which is
+// generated from the FHFA and HUD county files (scripts/build-loan-limits.py).
+const TAX_RATE_TABLE = {
   AL: { name: "Alabama", rate: 0.41, metros: [
     { name: "Birmingham", rate: 0.52 }, { name: "Huntsville", rate: 0.46 }, { name: "Mobile", rate: 0.48 },
   ]},
@@ -31,15 +29,15 @@ export const SHARED_STATE_TAX_RATES = {
     { name: "White County", rate: 0.61 },
   ]},
   CA: { name: "California", rate: 0.71, metros: [
-    { name: "Los Angeles", rate: 0.76, limits: { fha: 1149825, conv: 1149825, va: 1149825 } },
-    { name: "San Francisco", rate: 0.68, limits: { fha: 1149825, conv: 1149825, va: 1149825 } },
-    { name: "San Diego", rate: 0.73, limits: { fha: 1006250, conv: 1006250, va: 1006250 } },
-    { name: "Orange County", rate: 0.69, limits: { fha: 1149825, conv: 1149825, va: 1149825 } },
+    { name: "Los Angeles", rate: 0.76 },
+    { name: "San Francisco", rate: 0.68 },
+    { name: "San Diego", rate: 0.73 },
+    { name: "Orange County", rate: 0.69 },
     { name: "Sacramento", rate: 0.87 }, { name: "Riverside", rate: 0.95 },
   ]},
   CO: { name: "Colorado", rate: 0.51, metros: [
-    { name: "Denver", rate: 0.54, limits: { fha: 862500, conv: 862500, va: 862500 } },
-    { name: "Colorado Springs", rate: 0.54 }, { name: "Aurora/Arapahoe", rate: 0.55, limits: { fha: 862500, conv: 862500, va: 862500 } },
+    { name: "Denver", rate: 0.54 },
+    { name: "Colorado Springs", rate: 0.54 }, { name: "Aurora/Arapahoe", rate: 0.55 },
   ]},
   CT: { name: "Connecticut", rate: 2.15 },
   DE: { name: "Delaware", rate: 0.57 },
@@ -48,8 +46,8 @@ export const SHARED_STATE_TAX_RATES = {
     { name: "Orlando/Orange", rate: 0.89 }, { name: "Palm Beach", rate: 1.05 }, { name: "Broward/Ft Lauderdale", rate: 1.02 },
   ]},
   GA: { name: "Georgia", rate: 0.92, metros: [
-    { name: "Atlanta/Fulton", rate: 1.11, limits: ATL_MSA_LIMITS }, { name: "Cobb County", rate: 0.95, limits: ATL_MSA_LIMITS },
-    { name: "DeKalb County", rate: 1.20, limits: ATL_MSA_LIMITS }, { name: "Gwinnett County", rate: 1.02, limits: ATL_MSA_LIMITS },
+    { name: "Atlanta/Fulton", rate: 1.11 }, { name: "Cobb County", rate: 0.95 },
+    { name: "DeKalb County", rate: 1.20 }, { name: "Gwinnett County", rate: 1.02 },
   ]},
   HI: { name: "Hawaii", rate: 0.28 }, ID: { name: "Idaho", rate: 0.63 },
   IL: { name: "Illinois", rate: 2.07, metros: [
@@ -67,12 +65,12 @@ export const SHARED_STATE_TAX_RATES = {
   ]},
   LA: { name: "Louisiana", rate: 0.55 }, ME: { name: "Maine", rate: 1.30 },
   MD: { name: "Maryland", rate: 1.07, metros: [
-    { name: "Baltimore City", rate: 2.25 }, { name: "Montgomery County", rate: 0.93, limits: { fha: 1149825, conv: 1149825, va: 1149825 } },
-    { name: "Prince George's", rate: 1.15, limits: { fha: 1149825, conv: 1149825, va: 1149825 } }, { name: "Anne Arundel", rate: 0.94 },
+    { name: "Baltimore City", rate: 2.25 }, { name: "Montgomery County", rate: 0.93 },
+    { name: "Prince George's", rate: 1.15 }, { name: "Anne Arundel", rate: 0.94 },
   ]},
   MA: { name: "Massachusetts", rate: 1.23, metros: [
-    { name: "Boston/Suffolk", rate: 0.89, limits: { fha: 914250, conv: 914250, va: 914250 } },
-    { name: "Middlesex County", rate: 1.20, limits: { fha: 914250, conv: 914250, va: 914250 } }, { name: "Worcester County", rate: 1.35 },
+    { name: "Boston/Suffolk", rate: 0.89 },
+    { name: "Middlesex County", rate: 1.20 }, { name: "Worcester County", rate: 1.35 },
   ]},
   MI: { name: "Michigan", rate: 1.54, metros: [
     { name: "Detroit/Wayne", rate: 2.58 }, { name: "Oakland County", rate: 1.49 }, { name: "Grand Rapids/Kent", rate: 1.31 },
@@ -106,9 +104,9 @@ export const SHARED_STATE_TAX_RATES = {
   ]},
   NM: { name: "New Mexico", rate: 0.67 },
   NY: { name: "New York", rate: 1.72, metros: [
-    { name: "New York City", rate: 0.88, limits: { fha: 1149825, conv: 1149825, va: 1149825 } },
-    { name: "Long Island/Nassau", rate: 2.22, limits: { fha: 1149825, conv: 1149825, va: 1149825 } },
-    { name: "Westchester", rate: 1.62, limits: { fha: 1149825, conv: 1149825, va: 1149825 } }, { name: "Buffalo/Erie", rate: 2.42 },
+    { name: "New York City", rate: 0.88 },
+    { name: "Long Island/Nassau", rate: 2.22 },
+    { name: "Westchester", rate: 1.62 }, { name: "Buffalo/Erie", rate: 2.42 },
   ]},
   NC: { name: "North Carolina", rate: 0.84, metros: [
     { name: "Charlotte/Mecklenburg", rate: 0.94 }, { name: "Raleigh/Wake", rate: 0.82 }, { name: "Durham", rate: 1.13 },
@@ -145,46 +143,60 @@ export const SHARED_STATE_TAX_RATES = {
     { name: "Maury County", rate: 0.68 },
     { name: "McMinn County", rate: 0.49 },
     { name: "Memphis/Shelby", rate: 1.55 },
-    { name: "Nashville/Davidson", rate: 0.95, limits: NASH_MSA_LIMITS },
+    { name: "Nashville/Davidson", rate: 0.95 },
     { name: "Putnam County", rate: 0.94 },
     { name: "Rhea County", rate: 0.47 },
     { name: "Roane County", rate: 0.54 },
     { name: "Robertson County", rate: 0.67 },
-    { name: "Rutherford County", rate: 0.80, limits: NASH_MSA_LIMITS },
+    { name: "Rutherford County", rate: 0.80 },
     { name: "Sevier County", rate: 0.48 },
     { name: "Sullivan County", rate: 1.19 },
-    { name: "Sumner County", rate: 0.70, limits: NASH_MSA_LIMITS },
+    { name: "Sumner County", rate: 0.70 },
     { name: "Union County", rate: 0.47 },
     { name: "Washington County", rate: 0.77 },
-    { name: "Williamson County", rate: 0.53, limits: NASH_MSA_LIMITS },
-    { name: "Wilson County", rate: 0.65, limits: NASH_MSA_LIMITS },
+    { name: "Williamson County", rate: 0.53 },
+    { name: "Wilson County", rate: 0.65 },
   ]},
   TX: { name: "Texas", rate: 1.80, metros: [
     { name: "Houston/Harris", rate: 2.09 }, { name: "Dallas/Dallas Co", rate: 1.93 },
-    { name: "Austin/Travis", rate: 1.68, limits: { fha: 571550, conv: 832750, va: 832750 } },
+    { name: "Austin/Travis", rate: 1.68 },
     { name: "San Antonio/Bexar", rate: 1.89 }, { name: "Fort Worth/Tarrant", rate: 2.10 }, { name: "Collin County", rate: 1.82 },
   ]},
   UT: { name: "Utah", rate: 0.58, metros: [
-    { name: "Salt Lake County", rate: 0.67, limits: { fha: 732750, conv: 832750, va: 832750 } }, { name: "Utah County", rate: 0.52 },
+    { name: "Salt Lake County", rate: 0.67 }, { name: "Utah County", rate: 0.52 },
   ]},
   VT: { name: "Vermont", rate: 1.90 },
   VA: { name: "Virginia", rate: 0.82, metros: [
-    { name: "Fairfax County", rate: 1.03, limits: { fha: 1149825, conv: 1149825, va: 1149825 } },
+    { name: "Fairfax County", rate: 1.03 },
     { name: "Virginia Beach", rate: 0.87 },
-    { name: "Arlington County", rate: 0.98, limits: { fha: 1149825, conv: 1149825, va: 1149825 } },
+    { name: "Arlington County", rate: 0.98 },
     { name: "Richmond City", rate: 1.12 },
   ]},
   WA: { name: "Washington", rate: 0.98, metros: [
-    { name: "Seattle/King", rate: 0.93, limits: { fha: 1029250, conv: 1029250, va: 1029250 } },
-    { name: "Tacoma/Pierce", rate: 1.14, limits: { fha: 1029250, conv: 1029250, va: 1029250 } }, { name: "Snohomish County", rate: 0.92, limits: { fha: 1029250, conv: 1029250, va: 1029250 } },
+    { name: "Seattle/King", rate: 0.93 },
+    { name: "Tacoma/Pierce", rate: 1.14 }, { name: "Snohomish County", rate: 0.92 },
   ]},
   WV: { name: "West Virginia", rate: 0.58 },
   WI: { name: "Wisconsin", rate: 1.85, metros: [
     { name: "Milwaukee", rate: 2.53 }, { name: "Madison/Dane", rate: 1.90 },
   ]},
   WY: { name: "Wyoming", rate: 0.61 },
-  DC: { name: "Washington DC", rate: 0.56, limits: { fha: 1149825, conv: 1149825, va: 1149825 } },
+  DC: { name: "Washington DC", rate: 0.56 },
 };
+
+// Each state gets the lowest limits found in any of its counties (used when no
+// metro is chosen); each metro gets its own county's limits.
+function withLoanLimits(table) {
+  return Object.fromEntries(Object.entries(table).map(([code, state]) => [code, {
+    ...state,
+    limits: STATE_LIMITS[code],
+    ...(state.metros && {
+      metros: state.metros.map((m) => ({ ...m, limits: METRO_LIMITS[`${code}|${m.name}`] })),
+    }),
+  }]));
+}
+
+export const SHARED_STATE_TAX_RATES = withLoanLimits(TAX_RATE_TABLE);
 
 // Used by CashToClosePage. Rates are expressed as decimals (e.g., 0.0095 = 0.95%)
 // because they're multiplied directly by home price in the reserve math.

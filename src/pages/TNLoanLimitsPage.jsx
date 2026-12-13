@@ -4,12 +4,12 @@ import { ShareButton } from "../components/ShareButton";
 import { articleSchema } from "../utils/schema";
 import { TNLoanLimitsMap } from "../components/TNLoanLimitsMap";
 
-const TITLE = "Tennessee Loan Limits 2026: Interactive Map by County | Mortgage Geek";
-const DESCRIPTION = "Interactive map of 2026 Tennessee loan limits by county. Conforming, FHA, VA, USDA limits for all 95 TN counties. Updated annually. Real LO insight on what they mean.";
+const TITLE = "Tennessee Loan Limits 2027: Interactive Map by County | Mortgage Geek";
+const DESCRIPTION = "Interactive map of 2027 Tennessee loan limits by county. Conforming, FHA, VA, USDA limits for all 95 TN counties. Updated annually. Real LO insight on what they mean.";
 const PATH = "/deep-dives/tennessee-loan-limits";
 const URL = `https://mortgagegeek.ai${PATH}`;
 const PUBLISHED = "2026-04-30";
-const MODIFIED = "2026-04-30";
+const MODIFIED = "2026-12-13";
 
 function renderInline(text) {
   const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
@@ -92,19 +92,19 @@ export function TNLoanLimitsPage() {
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, flexWrap: "wrap" }}>
             <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase", color: P.gold }}>🐳 Deep Dive</span>
             <span style={{ fontSize: 11, color: P.warmGrayLight }}>·</span>
-            <span style={{ fontSize: 11, color: P.warmGrayLight, fontStyle: "italic" }}>Updated April 2026</span>
+            <span style={{ fontSize: 11, color: P.warmGrayLight, fontStyle: "italic" }}>Updated December 2026</span>
           </div>
           <h1 style={{ fontFamily: F.display, fontSize: 40, color: P.navy, fontWeight: 400, lineHeight: 1.15, marginBottom: 16 }}>
-            Tennessee Loan Limits 2026: <em style={{ fontStyle: "italic", color: P.gold }}>Interactive Map by County</em>
+            Tennessee Loan Limits 2027: <em style={{ fontStyle: "italic", color: P.gold }}>Interactive Map by County</em>
           </h1>
           <p style={{ fontSize: 16, color: P.warmGray, lineHeight: 1.7 }}>
-            Loan limits set the line between a "regular" mortgage and a jumbo loan. They vary by county, by loan program, and by year. This map shows the 2026 limits for every Tennessee county, current as of January 2026 and refreshed each November when FHFA and HUD publish the next year's numbers.
+            Loan limits set the line between a "regular" mortgage and a jumbo loan. They vary by county, by loan program, and by year. This map shows the 2027 limits for every Tennessee county, effective January 1, 2027, and is refreshed each year once FHFA and HUD publish the next year's numbers.
           </p>
         </header>
 
         <div style={{ background: "rgba(207, 51, 56, 0.06)", border: `1px solid rgba(207, 51, 56, 0.25)`, borderLeft: `3px solid ${P.gold}`, borderRadius: 6, padding: "14px 18px", marginBottom: 8 }}>
           <p style={{ fontSize: 13.5, color: P.warmGray, lineHeight: 1.6, margin: 0 }}>
-            <strong style={{ color: P.navy, fontWeight: 600 }}>Updated for 2026.</strong> Conventional and FHA limits effective January 1, 2026. Sourced directly from FHFA and HUD.
+            <strong style={{ color: P.navy, fontWeight: 600 }}>Updated for 2027.</strong> Conventional and FHA limits effective January 1, 2027. Sourced directly from FHFA and HUD. Through December 31, 2026, the 2026 limits still apply: $832,750 conventional and $541,287 FHA in most TN counties, $1,029,250 in the Nashville MSA.
           </p>
         </div>
 
@@ -251,17 +251,17 @@ export function TNLoanLimitsPage() {
           Two things to understand:
         </Para>
         <Para>
-          <strong style={{ color: P.navy, fontWeight: 600 }}>The limits change every year.</strong> FHFA (which sets conventional/conforming limits) and HUD (which sets FHA limits) recalculate annually based on national home price changes. The 2026 limits took effect January 1.
+          <strong style={{ color: P.navy, fontWeight: 600 }}>The limits change every year.</strong> FHFA (which sets conventional/conforming limits) and HUD (which sets FHA limits) recalculate annually based on national home price changes. The 2027 limits take effect January 1, 2027.
         </Para>
         <Para>
           <strong style={{ color: P.navy, fontWeight: 600 }}>The limits vary by county.</strong> In most of the country, including most of Tennessee, every county uses the same baseline. But counties with elevated home prices, including the 14 counties in the Nashville-Davidson MSA, get higher "high-cost area" limits because the formula recognizes that local home prices justify a higher cap.
         </Para>
         <Para>
-          For 2026 in Tennessee, that breaks down to:
+          For 2027 in Tennessee, that breaks down to:
         </Para>
         <Bullets items={[
-          "**Baseline counties (81 of 95):** Conventional limit $832,750. FHA limit $541,287.",
-          "**High-cost Nashville MSA counties (14 of 95):** Both conventional AND FHA limits = $1,029,250.",
+          "**Baseline counties (81 of 95):** Conventional limit $855,400. FHA limit $556,010.",
+          "**High-cost Nashville MSA counties (14 of 95):** Both conventional AND FHA limits = $1,086,750.",
         ]} />
         <Para>
           The rest of this page explains what those numbers actually mean for each loan program.
@@ -281,22 +281,22 @@ export function TNLoanLimitsPage() {
           "**Above the conforming limit:** You're in jumbo loan territory, which generally requires 10-20% down, higher credit scores (often 700+), more reserves, and stricter income documentation.",
         ]} />
         <Para>
-          The 2026 baseline ($832,750) covers most TN counties. The 14 Nashville MSA high-cost counties get the elevated $1,029,250 limit because their MSA-level median home price triggered the high-cost formula.
+          The 2027 baseline ($855,400) covers most TN counties. The 14 Nashville MSA high-cost counties get the elevated $1,086,750 limit because their MSA-level median home price triggered the high-cost formula.
         </Para>
 
         <H3>FHA loans</H3>
         <Para>
-          <a href="/deep-dives/fha-manual-underwriting" style={LINK_STYLE}>FHA</a> limits are set separately by <strong style={{ color: P.navy, fontWeight: 600 }}>HUD</strong> and are NOT the same as conforming limits. The formula uses 65% of the conforming baseline as a floor and the conforming high-cost ceiling as a ceiling. For 2026 in Tennessee:
+          <a href="/deep-dives/fha-manual-underwriting" style={LINK_STYLE}>FHA</a> limits are set separately by <strong style={{ color: P.navy, fontWeight: 600 }}>HUD</strong> and are NOT the same as conforming limits. The formula uses 65% of the conforming baseline as a floor and the conforming high-cost ceiling as a ceiling. For 2027 in Tennessee:
         </Para>
         <Bullets items={[
-          "**Baseline TN counties: FHA limit = $541,287** (much lower than the $832,750 conforming limit). This is the practical FHA cap for most TN buyers.",
-          "**High-cost Nashville MSA counties: FHA limit = $1,029,250** (matches conforming in those specific counties because both calculations hit the same ceiling).",
+          "**Baseline TN counties: FHA limit = $556,010** (much lower than the $855,400 conforming limit). This is the practical FHA cap for most TN buyers.",
+          "**High-cost Nashville MSA counties: FHA limit = $1,086,750** (matches conforming in those specific counties because both calculations hit the same ceiling).",
         ]} />
         <Para>
           FHA loans above the limit aren't "FHA jumbo." They're not FHA at all. If you need to borrow more than the FHA limit in your county, you'd switch to conventional (if under the conforming limit) or jumbo (if above conforming).
         </Para>
         <Para>
-          The takeaway: in baseline TN counties, FHA tops out at about $541K. If you're shopping above that, FHA is off the table even if you'd prefer it for credit or down payment reasons.
+          The takeaway: in baseline TN counties, FHA tops out at about $556K. If you're shopping above that, FHA is off the table even if you'd prefer it for credit or down payment reasons.
         </Para>
 
         <H3>VA loans</H3>
@@ -311,13 +311,13 @@ export function TNLoanLimitsPage() {
           "Loans **above the conforming limit** = you put down **25% of the amount that exceeds the limit**",
         ]} />
         <Para>
-          Worked example for Knox County (baseline, conforming = $832,750):
+          Worked example for Knox County (baseline, conforming = $855,400):
         </Para>
         <Bullets items={[
           "$700K loan: $0 down required",
-          "$832,750 loan: $0 down required (at the limit)",
-          "$1,000,000 loan: $1M minus $832,750 = $167,250 over the limit. 25% of $167,250 = **$41,813 down payment**.",
-          "$1,500,000 loan: $1.5M minus $832,750 = $667,250 over the limit. 25% of $667,250 = **$166,813 down payment**.",
+          "$855,400 loan: $0 down required (at the limit)",
+          "$1,000,000 loan: $1M minus $855,400 = $144,600 over the limit. 25% of $144,600 = **$36,150 down payment**.",
+          "$1,500,000 loan: $1.5M minus $855,400 = $644,600 over the limit. 25% of $644,600 = **$161,150 down payment**.",
         ]} />
         <Para>
           The VA still allows the loan; you just bring some money in to cover the portion above conforming. There's no hard "VA loan limit" because you can keep going as long as you can put 25% down on the overage.
@@ -353,7 +353,7 @@ export function TNLoanLimitsPage() {
           "**Rate.** Historically jumbo rates ran a bit higher than conforming. In recent years, well-qualified jumbo borrowers sometimes get rates very close to (or even below) conforming. Depends heavily on the lender and the file.",
         ]} />
         <Para>
-          The practical takeaway: if you're shopping near the conforming limit, the choice between staying conforming and going jumbo can shift your monthly payment, your cash-to-close, and your qualifying difficulty meaningfully. If you're at $850K in a baseline TN county, you're $17K over the conforming line; that's the difference between a 3% down conventional and a 10-20% down jumbo. Worth running both scenarios before locking in a strategy.
+          The practical takeaway: if you're shopping near the conforming limit, the choice between staying conforming and going jumbo can shift your monthly payment, your cash-to-close, and your qualifying difficulty meaningfully. If you're at $875K in a baseline TN county, you're about $20K over the conforming line; that's the difference between a 3% down conventional and a 10-20% down jumbo. Worth running both scenarios before locking in a strategy.
         </Para>
         <Para>
           If you're a veteran with full entitlement above the conforming limit, the VA path can sidestep most of the jumbo qualifying tightness because the loan stays a VA loan; you just pay 25% of the overage as a down payment (see the VA section above for the math).
@@ -381,8 +381,8 @@ export function TNLoanLimitsPage() {
           The data on this page comes from two authoritative sources:
         </Para>
         <Bullets items={[
-          "**FHFA 2026 Conforming Loan Limit Values.** The official FHFA-published data for all U.S. counties, announced November 25, 2025, effective January 1, 2026.",
-          "**HUD FHA Loan Limits for CY2026.** The official HUD-published data for FHA limits, accessible at entp.hud.gov/idapp/html/hicostlook.cfm.",
+          "**FHFA 2027 Conforming Loan Limit Values.** The official FHFA-published data for all U.S. counties, announced November 24, 2026, effective January 1, 2027.",
+          "**HUD FHA Loan Limits for CY2027.** The official HUD-published data for FHA limits, announced December 4, 2026, effective for FHA case numbers assigned on or after January 1, 2027, and accessible at entp.hud.gov/idapp/html/hicostlook.cfm.",
         ]} />
         <Para>
           If you find a discrepancy between this map and what your lender or another source says, the FHFA and HUD official tools are the tiebreakers. Lender systems sometimes lag the official announcement by a few days; FHFA and HUD are always current.

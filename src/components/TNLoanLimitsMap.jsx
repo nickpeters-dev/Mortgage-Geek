@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useId, useMemo } from "react";
 import { P, F } from "../theme";
-import { tnLoanLimitsData } from "../data/tnLoanLimits2026";
+import { tnLoanLimitsData } from "../data/tnLoanLimits2027";
 
 // Map-specific fill tokens. Light enough that the navy stroke and the
 // dark text stay readable; saturated enough to read on print. Kept inline
@@ -342,7 +342,7 @@ export function TNLoanLimitsMap() {
     <section
       ref={shellRef}
       className="tnmap-shell"
-      aria-label="Interactive Tennessee 2026 loan limits map"
+      aria-label="Interactive Tennessee 2027 loan limits map"
     >
       <style>{MAP_CSS}</style>
 
@@ -368,7 +368,7 @@ export function TNLoanLimitsMap() {
           viewBox={META.svg_viewbox}
           xmlns="http://www.w3.org/2000/svg"
           role="img"
-          aria-label="Tennessee map of 95 counties shaded by 2026 loan limit category"
+          aria-label="Tennessee map of 95 counties shaded by 2027 loan limit category"
         >
           {COUNTIES.map((c) => {
             const isActive = selectedFips === c.fips;
@@ -449,7 +449,7 @@ export function TNLoanLimitsMap() {
       >
         {!selected && (
           <div>
-            <strong>Tap or select a county</strong> to see its 2026 loan limits.
+            <strong>Tap or select a county</strong> to see its 2027 loan limits.
           </div>
         )}
         {selected && (

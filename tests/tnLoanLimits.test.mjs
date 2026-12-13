@@ -10,7 +10,7 @@
 // tests guard the file that ships, whatever produced it.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { tnLoanLimitsData } from "../src/data/tnLoanLimits2026.js";
+import { tnLoanLimitsData } from "../src/data/tnLoanLimits2027.js";
 
 const BOUNDS = {
   conforming: {
@@ -22,8 +22,8 @@ const BOUNDS = {
   fha: {
     // HUD Mortgagee Letter 2025-23, 12/11/2025 (CY2026 forward limits).
     2026: { min: 541287, max: 1249125 },
-    // CY2027: not published by HUD as of 2026-11-28. Add from the CY2027
-    // Mortgagee Letter when it is issued.
+    // HUD Press Release No. 26-103, 12/04/2026 (CY2027 forward limits).
+    2027: { min: 556010, max: 1283100 },
   },
 };
 

@@ -41,6 +41,7 @@ characterizes it). None are open for the calculator: D-5 and D-6 (FHA MIP by ter
 loan size) were fixed on 2026-11-25 and now assert the HUD values directly.
 """
 import json
+import math
 from decimal import Decimal as D, ROUND_HALF_UP, getcontext
 from pathlib import Path
 
@@ -376,10 +377,10 @@ TN_COUNTIES = {"Nashville/Davidson": "037", "Knoxville/Knox": "093", "Maury Coun
 def tn_limits():
     import csv
     conforming, fha = {}, {}
-    with open(DATA / "fhfa_cll_2026_tn.csv", newline="") as f:
+    with open(DATA / "fhfa_cll_2027_tn.csv", newline="") as f:
         for row in csv.DictReader(f):
             conforming[row["FIPS County Code"]] = int(row["One-Unit Limit"])
-    with open(DATA / "hud_fha_forward_2026_tn.csv", newline="") as f:
+    with open(DATA / "hud_fha_forward_2027_tn.csv", newline="") as f:
         for row in csv.DictReader(f):
             fha[row["county_fips"]] = int(row["limit_1unit"])
     return {name: {"Conventional": conforming[c], "FHA": fha[c]} for name, c in TN_COUNTIES.items()}
@@ -400,12 +401,17 @@ def limit_case(id, title, metro, price, down_amt, limits):
 def build_loan_limits():
     limits = tn_limits()
     d = limits["Nashville/Davidson"]
-    assert d == {"Conventional": 1029250, "FHA": 1029250}, d  # FHFA 2026 and HUD CY2026, Nashville MSA
+    assert d == {"Conventional": 1086750, "FHA": 1086750}, d  # FHFA 2027 and HUD CY2027, Nashville MSA
+    # T-3: the price is derived from the limit so the down payment stays at or
+    # above 5%. A fixed price left too little down once the limit rose, and the
+    # cards then showed the minimum-down message instead of the limit check.
+    price = math.ceil(d["Conventional"] / D("0.95") / 10000) * 10000
+    assert (price - d["Conventional"]) / D(price) >= D("0.05"), price
     cases = [
         limit_case("davidson-at-limit", "base loan exactly the Davidson limit", "Nashville/Davidson",
-                   1100000, 1100000 - d["Conventional"], limits),
+                   price, price - d["Conventional"], limits),
         limit_case("davidson-over-by-1", "base loan $1 over the Davidson limit", "Nashville/Davidson",
-                   1100000, 1100000 - d["Conventional"] - 1, limits),
+                   price, price - d["Conventional"] - 1, limits),
         limit_case("knox-fha-over", "Knox: over the FHA limit, under the conforming limit", "Knoxville/Knox",
                    700000, 70000, limits),
         # Maury and Robertson are in the Nashville MSA (CBSA 34980) in both files.
