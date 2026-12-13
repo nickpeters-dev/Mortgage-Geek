@@ -15,7 +15,7 @@
 // spec; this file only guards the D-6 fix.
 //
 // Nashville/Davidson is chosen explicitly: PreQual's default location is reset
-// on load (D-8), and its FHA limit there is $1,029,250, so the threshold is reachable.
+// on load (D-8), and its FHA limit there is $1,086,750 (CY2027), so the threshold is reachable.
 import { test, expect, gotoHydrated } from "./support/test";
 import type { Page } from "@playwright/test";
 

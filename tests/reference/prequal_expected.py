@@ -25,8 +25,8 @@ cases, roadmap A4, to be checked independently):
   (Nashville/Davidson 0.95%, Anderson County 0.70%).
   USDA household income cap $119,850 a year (FY2026, 1-4 persons, most areas; as printed on
   the page; needs a USDA citation, roadmap A3).
-  Loan limits: FHFA 2026 and HUD CY2026 one-unit limits (scripts/data/ extracts):
-    Nashville MSA conforming $1,029,250, FHA $1,029,250; Anderson County $832,750 / $541,287.
+  Loan limits: FHFA 2027 and HUD CY2027 one-unit limits (scripts/data/ extracts):
+    Nashville MSA conforming $1,086,750, FHA $1,086,750; Anderson County $855,400 / $556,010.
 
 THE ORACLE: with those inputs the payment is exactly linear in the price, so the exact
 maximum price is  M / k  (k = payment per dollar of price). The page displays whole dollars
@@ -58,9 +58,9 @@ INSURANCE_PCT = D("0.35")
 USDA_INCOME_CAP = D(119850)
 AREAS = {
     "Nashville/Davidson": {"label": "Nashville/Davidson (0.95%)", "tax_pct": D("0.95"),
-                           "limits": {"Conventional": 1029250, "FHA": 1029250}},
+                           "limits": {"Conventional": 1086750, "FHA": 1086750}},
     "Anderson County": {"label": "Anderson County (0.7%)", "tax_pct": D("0.70"),
-                        "limits": {"Conventional": 832750, "FHA": 541287}},
+                        "limits": {"Conventional": 855400, "FHA": 556010}},
 }
 
 

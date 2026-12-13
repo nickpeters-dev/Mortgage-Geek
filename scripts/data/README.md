@@ -34,6 +34,25 @@ Notes:
 - FHFA 2027 was downloaded again on 2026-12-13; its Tennessee extract was
   byte-identical to the 2026-11-28 one.
 
+## National extracts for the Calculator and PreQual
+
+`scripts/build-loan-limits.py` reads the same two 2027 national files (FHFA
+county list and HUD `cy2027-forward-limits.txt`, both downloaded 2026-12-13)
+and writes:
+
+| File | What it holds |
+| --- | --- |
+| `metro_counties.csv` | Hand-maintained: the county each location in `src/data/taxRates.js` stands for (state, metro name, FIPS county code, county name). The build stops if the county name differs from FHFA's, which catches a wrong code. New York City uses New York County; all five boroughs share one limit. |
+| `loan_limits_2027_metros.csv` | One-unit conforming and FHA limit for each of those counties. |
+| `loan_limits_2027_states.csv` | Each state's lowest one-unit conforming and FHA limit across all its counties, used when no metro is chosen. |
+
+Then `python3 scripts/build-loan-limits.py build --year 2027` writes
+`src/data/loanLimits.js`, and `tests/loanLimits.test.mjs` checks every state
+and metro in `taxRates.js` against these extracts.
+
 ## Next year
 
-Follow the annual update playbook in the header of `src/data/tnLoanLimits<YEAR>.js`.
+
+Follow the annual update playbook in the header of `src/data/tnLoanLimits<YEAR>.js`,
+then run `scripts/build-loan-limits.py extract` and `build` for the same year
+(add a location to `metro_counties.csv` whenever one is added to `taxRates.js`).

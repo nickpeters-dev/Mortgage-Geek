@@ -26,7 +26,7 @@
           "financedFee": null,
           "miLabel": "PMI (0.37%)",
           "miMonthly": "99.17",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 1499,
           "comfortablePrice": "203091.87"
         },
@@ -44,7 +44,7 @@
           "financedFee": "6843.89",
           "miLabel": "MIP (0.5%)",
           "miMonthly": "162.95",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 1919,
           "comfortablePrice": "258247.95"
         },
@@ -111,7 +111,7 @@
           "financedFee": null,
           "miLabel": "PMI (0.27%)",
           "miMonthly": "94.33",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 2437,
           "comfortablePrice": "349418.46"
         },
@@ -129,7 +129,7 @@
           "financedFee": "6777.81",
           "miLabel": "MIP (0.5%)",
           "miMonthly": "161.38",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 2290,
           "comfortablePrice": "322682.30"
         },
@@ -196,7 +196,7 @@
           "financedFee": null,
           "miLabel": "No PMI",
           "miMonthly": null,
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 2774,
           "comfortablePrice": "359018.84"
         },
@@ -214,7 +214,7 @@
           "financedFee": "7253.19",
           "miLabel": "MIP (0.15%)",
           "miMonthly": "51.81",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 3171,
           "comfortablePrice": "388471.76"
         },
@@ -267,7 +267,7 @@
           "financedFee": null,
           "miLabel": "PMI (0.52%)",
           "miMonthly": "180.95",
-          "loanLimit": 832750,
+          "loanLimit": 855400,
           "comfortablePayment": 2324,
           "comfortablePrice": "314367.44"
         },
@@ -285,7 +285,7 @@
           "financedFee": "7543.59",
           "miLabel": "MIP (0.55%)",
           "miMonthly": "197.57",
-          "loanLimit": 541287,
+          "loanLimit": 556010,
           "comfortablePayment": 2466,
           "comfortablePrice": "334920.48"
         },
@@ -345,17 +345,17 @@
           "eligible": true,
           "rate": "6.500%",
           "binding": "loan-limit",
-          "maxHousing": 7899,
-          "housingPlusDebts": 7899,
-          "frontDtiPct": "26.33",
-          "backDtiPct": "26.33",
-          "maxPrice": "1286562.00",
-          "loanAmount": "1029250.00",
-          "downPayment": "257312.40",
+          "maxHousing": 8341,
+          "housingPlusDebts": 8341,
+          "frontDtiPct": "27.80",
+          "backDtiPct": "27.80",
+          "maxPrice": "1358437.00",
+          "loanAmount": "1086750.00",
+          "downPayment": "271687.40",
           "financedFee": null,
           "miLabel": "No PMI",
           "miMonthly": null,
-          "loanLimit": 1029250
+          "loanLimit": 1086750
         },
         "USDA": {
           "eligible": false,
@@ -445,7 +445,7 @@
           "financedFee": null,
           "miLabel": "PMI (0.52%)",
           "miMonthly": "143.09",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 1849,
           "comfortablePrice": "242182.87"
         },
@@ -516,7 +516,7 @@
           "financedFee": null,
           "miLabel": "PMI (0.52%)",
           "miMonthly": "142.99",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 1849,
           "comfortablePrice": "243237.25"
         },
@@ -587,7 +587,7 @@
           "financedFee": null,
           "miLabel": "PMI (0.52%)",
           "miMonthly": "142.98",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 1849,
           "comfortablePrice": "243258.86"
         },
@@ -605,7 +605,7 @@
           "financedFee": "6287.69",
           "miLabel": "MIP (0.55%)",
           "miMonthly": "164.68",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 2114,
           "comfortablePrice": "279213.20"
         },
@@ -772,7 +772,7 @@
           "financedFee": null,
           "miLabel": "PMI (0.52%)",
           "miMonthly": "178.35",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 2311,
           "comfortablePrice": "308120.12"
         },
@@ -790,7 +790,7 @@
           "financedFee": "7842.58",
           "miLabel": "MIP (0.55%)",
           "miMonthly": "205.40",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 2643,
           "comfortablePrice": "353763.23"
         },
@@ -857,7 +857,7 @@
           "financedFee": null,
           "miLabel": "PMI (0.37%)",
           "miMonthly": "128.94",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 2311,
           "comfortablePrice": "313105.61"
         },
@@ -875,7 +875,7 @@
           "financedFee": "7884.23",
           "miLabel": "MIP (0.5%)",
           "miMonthly": "187.72",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 2643,
           "comfortablePrice": "355679.70"
         },
@@ -942,7 +942,7 @@
           "financedFee": null,
           "miLabel": "PMI (0.37%)",
           "miMonthly": "127.90",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 2311,
           "comfortablePrice": "327796.38"
         },
@@ -960,7 +960,7 @@
           "financedFee": "7821.02",
           "miLabel": "MIP (0.5%)",
           "miMonthly": "186.21",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 2643,
           "comfortablePrice": "372388.22"
         },
@@ -1027,7 +1027,7 @@
           "financedFee": null,
           "miLabel": "PMI (0.27%)",
           "miMonthly": "94.33",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 2311,
           "comfortablePrice": "331352.50"
         },
@@ -1045,7 +1045,7 @@
           "financedFee": "7820.89",
           "miLabel": "MIP (0.5%)",
           "miMonthly": "186.21",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 2643,
           "comfortablePrice": "372423.28"
         },
@@ -1112,7 +1112,7 @@
           "financedFee": null,
           "miLabel": "PMI (0.27%)",
           "miMonthly": "92.54",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 2311,
           "comfortablePrice": "365633.77"
         },
@@ -1130,7 +1130,7 @@
           "financedFee": "7674.61",
           "miLabel": "MIP (0.5%)",
           "miMonthly": "182.73",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 2643,
           "comfortablePrice": "411088.48"
         },
@@ -1197,7 +1197,7 @@
           "financedFee": null,
           "miLabel": "No PMI",
           "miMonthly": null,
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 2311,
           "comfortablePrice": "376391.87"
         },
@@ -1215,7 +1215,7 @@
           "financedFee": "7674.45",
           "miLabel": "MIP (0.5%)",
           "miMonthly": "182.72",
-          "loanLimit": 1029250,
+          "loanLimit": 1086750,
           "comfortablePayment": 2643,
           "comfortablePrice": "411131.21"
         },

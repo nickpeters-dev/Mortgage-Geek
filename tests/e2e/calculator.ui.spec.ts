@@ -7,7 +7,7 @@
 //   paymentMode  an independent price solver (bisection in exact decimals) with
 //                its tolerance stated; a program whose price lands on a $500
 //                rounding edge is recorded as null and not asserted.
-//   loanLimits   read from the FHFA 2026 and HUD CY2026 extracts in scripts/data.
+//   loanLimits   read from the FHFA 2027 and HUD CY2027 extracts in scripts/data.
 import { test, expect } from "./support/test";
 import { CalculatorPage, PROGRAMS, type Program } from "./support/calculator";
 import { readFileSync } from "node:fs";
@@ -176,13 +176,11 @@ test.describe("B6: loan-limit warning (Tennessee; FHFA 2026 and HUD CY2026)", ()
     });
   }
 
-  // Suspected defect (reported 2026-11-28, not yet logged): Maury and Robertson
-  // counties are in the Nashville MSA (CBSA 34980) in both the FHFA 2026 and HUD
-  // CY2026 files ($1,029,250), but src/data/taxRates.js gives them no limits, so
-  // the page applies the national defaults ($832,750 conforming, $541,287 FHA)
-  // and shows "Over Loan Limit" for a $900,000 loan.
+  // D-12 (fixed): Maury and Robertson counties are in the Nashville MSA (CBSA
+  // 34980) but used to get the national default limits, so a $900,000 loan
+  // showed "Over Loan Limit". Their limits now come from the FHFA and HUD files.
   for (const id of ["maury-nashville-msa", "robertson-nashville-msa"]) {
-    test.fixme(`${id}: ${limitCase(id).title}`, async ({ page }) => {
+    test(`${id}: ${limitCase(id).title}`, async ({ page }) => {
       const c = limitCase(id);
       const calc = new CalculatorPage(page);
       await calc.open();

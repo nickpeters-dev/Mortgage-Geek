@@ -376,10 +376,10 @@ TN_COUNTIES = {"Nashville/Davidson": "037", "Knoxville/Knox": "093", "Maury Coun
 def tn_limits():
     import csv
     conforming, fha = {}, {}
-    with open(DATA / "fhfa_cll_2026_tn.csv", newline="") as f:
+    with open(DATA / "fhfa_cll_2027_tn.csv", newline="") as f:
         for row in csv.DictReader(f):
             conforming[row["FIPS County Code"]] = int(row["One-Unit Limit"])
-    with open(DATA / "hud_fha_forward_2026_tn.csv", newline="") as f:
+    with open(DATA / "hud_fha_forward_2027_tn.csv", newline="") as f:
         for row in csv.DictReader(f):
             fha[row["county_fips"]] = int(row["limit_1unit"])
     return {name: {"Conventional": conforming[c], "FHA": fha[c]} for name, c in TN_COUNTIES.items()}
@@ -400,7 +400,7 @@ def limit_case(id, title, metro, price, down_amt, limits):
 def build_loan_limits():
     limits = tn_limits()
     d = limits["Nashville/Davidson"]
-    assert d == {"Conventional": 1029250, "FHA": 1029250}, d  # FHFA 2026 and HUD CY2026, Nashville MSA
+    assert d == {"Conventional": 1086750, "FHA": 1086750}, d  # FHFA 2027 and HUD CY2027, Nashville MSA
     cases = [
         limit_case("davidson-at-limit", "base loan exactly the Davidson limit", "Nashville/Davidson",
                    1100000, 1100000 - d["Conventional"], limits),
