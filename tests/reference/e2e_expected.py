@@ -31,6 +31,10 @@ Nothing here imports or mirrors the JavaScript. Each rule cites where it comes f
                A scenario whose cents land within $0.01 of .50 is REFUSED: a test there could
                pass or fail on floating-point noise.
 
+Payment mode (A3): an independent price solver (bisection on the forward payment above,
+               escrow scaled to each trial price), tolerance stated next to solve_price.
+Loan limits (B6): Tennessee one-unit limits read from scripts/data (FHFA 2026, HUD CY2026).
+
 Known defects: when the app is documented as wrong, a scenario can record BOTH the
 correct value and the app's documented behavior under "knownDefect" (the test then
 characterizes it). None are open for the calculator: D-5 and D-6 (FHA MIP by term and
@@ -121,13 +125,12 @@ def pct_label(p):
     return s
 
 
-def program_result(program, s):
-    price, down_pct, term = D(s["price"]), D(s["downPct"]), s["term"]
-    rate = D(s["rates"][program])
+def program_terms(program, price, down_pct, term, rate, va_usage="first"):
+    """Loan structure for one program: an ineligible dict, or the numbers the payment
+    is built from. Shared by program_result (price in) and solve_price (payment in)."""
+    price, down_pct = D(price), D(down_pct)
     base = price - price * down_pct / 100
     ltv = base / price * 100
-    escrow = D(s["taxes"]) + D(s["insurance"]) + D(s.get("hoa", 0))
-    out = {"rate": f"{rate:.3f}"}
 
     if program == "Conventional":
         if down_pct < 3:
@@ -141,7 +144,7 @@ def program_result(program, s):
         upfront, upfront_label = base * D("0.0175"), "UFMIP (1.75%)"
         mi_label = f"MIP ({pct_label(mi_pct)}%)"
     elif program == "VA":
-        fee = va_fee_pct(s.get("vaUsage", "first"), down_pct)
+        fee = va_fee_pct(va_usage, down_pct)
         mi_pct, upfront = D(0), base * fee / 100
         upfront_label = f"Funding Fee ({pct_label(fee)}%)" if fee > 0 else None
         mi_label = None
@@ -154,8 +157,20 @@ def program_result(program, s):
         raise ValueError(program)
 
     loan = base + upfront
-    pi = payment(loan, rate, term)
-    mi = base * mi_pct / 100 / 12
+    return {"eligible": True, "base": base, "upfront": upfront, "upfront_label": upfront_label,
+            "loan": loan, "pi": payment(loan, rate, term), "mi": base * mi_pct / 100 / 12,
+            "mi_label": mi_label}
+
+
+def program_result(program, s):
+    term, rate = s["term"], D(s["rates"][program])
+    t = program_terms(program, s["price"], s["downPct"], term, rate, s.get("vaUsage", "first"))
+    if not t["eligible"]:
+        return t
+    escrow = D(s["taxes"]) + D(s["insurance"]) + D(s.get("hoa", 0))
+    out = {"rate": f"{rate:.3f}"}
+    base, upfront, loan, pi, mi = t["base"], t["upfront"], t["loan"], t["pi"], t["mi"]
+    mi_label, upfront_label = t["mi_label"], t["upfront_label"]
     total = pi + mi + escrow
     where = f"{s['id']} {program}"
     ambiguous = []
@@ -226,12 +241,188 @@ for usage in ["first", "subsequent", "exempt"]:
     SCENARIOS.append(scenario(f"VA-{usage}", f"VA {usage} use, 0% down, $400,000", 400000, "0", vaUsage=usage))
 
 
+
+# ---------------------------------------------------------------------------
+# Payment mode (A3): "Start with a payment" solves for the purchase price.
+#
+# Independent solver: bisection in exact decimals on the forward payment above,
+# with taxes and insurance scaled to each trial price. The page holds the down
+# payment as a percent and recomputes escrow from the price (whole dollars,
+# half up), so the reference does the same with the SITE'S OWN escrow
+# assumptions, used here as stated inputs (like the PMI tiers):
+#   property tax  Nashville/Davidson 0.95% a year (the page's default location)
+#   insurance     0.35% of the price a year
+#
+# Tolerance: the page stops its search once the payment is within $1.00 of the
+# target, then rounds the price to the nearest $1,000. So the page's price can
+# be ANY price whose payment is within target +/- $1. The reference finds both
+# ends of that band and accepts a scenario only if the whole band (plus $1 of
+# slack for floating point) rounds to the same $1,000; otherwise the program is
+# recorded as ambiguous (null) and the test skips it.
+# ---------------------------------------------------------------------------
+NASHVILLE_TAX_PCT = D("0.95")
+INSURANCE_RATE = D("0.0035")
+SOLVER_TOLERANCE = D(1)
+SOLVER_BOUNDS = (D(25000), D(10000000))
+
+
+def half_up(x):
+    return x.quantize(D(1), rounding=ROUND_HALF_UP)
+
+
+def price_scaled_escrow(price, where=None):
+    """Monthly tax and insurance for a price, whole dollars. With `where`, a value
+    exactly on .50 is refused (JavaScript's float could land either side)."""
+    taxes = D(price) * NASHVILLE_TAX_PCT / 100 / 12
+    insurance = D(price) * INSURANCE_RATE / 12
+    if where:
+        for name, v in (("taxes", taxes), ("insurance", insurance)):
+            if abs((v - v.to_integral_value(rounding="ROUND_FLOOR")) - D("0.5")) < D("0.0001"):
+                raise Ambiguous(f"{where}: {name} {v} is on a rounding boundary")
+    return half_up(taxes), half_up(insurance)
+
+
+def total_at(program, price, pm, where=None):
+    t = program_terms(program, price, pm["downPct"], pm["term"], D(pm["rates"][program]), pm["vaUsage"])
+    if not t["eligible"]:
+        return None
+    taxes, insurance = price_scaled_escrow(price, where)
+    return t["pi"] + t["mi"] + taxes + insurance
+
+
+def round_to_thousand(x):
+    return int((D(x) / 1000).quantize(D(1), rounding=ROUND_HALF_UP)) * 1000
+
+
+def solve_price(program, pm):
+    target = D(pm["target"])
+    lo, hi = SOLVER_BOUNDS
+
+    def edge(goal, want_first_at_or_above):
+        # Payment never falls as the price rises, so bisection finds the edge.
+        a, b = lo, hi
+        while b - a > D("0.001"):
+            mid = (a + b) / 2
+            pay = total_at(program, mid, pm)
+            if (pay >= goal) if want_first_at_or_above else (pay > goal):
+                b = mid
+            else:
+                a = mid
+        return a, b
+
+    assert total_at(program, lo, pm) < target - SOLVER_TOLERANCE, f"{program}: target below the floor"
+    assert total_at(program, hi, pm) > target + SOLVER_TOLERANCE, f"{program}: target above the cap"
+    band_low = edge(target - SOLVER_TOLERANCE, True)[1]   # first price paying >= target - $1
+    band_high = edge(target + SOLVER_TOLERANCE, False)[0]  # last price paying <= target + $1
+    candidates = {round_to_thousand(band_low - 1), round_to_thousand(band_high + 1)}
+    if len(candidates) != 1:
+        return {"price": None, "band": [cents(band_low), cents(band_high)], "ambiguous": True}
+    price = candidates.pop()
+    try:
+        total = dollars(total_at(program, price, pm, where=f"payment mode {program} at {price}"),
+                        f"payment mode {program} total")
+    except Ambiguous:
+        return {"price": None, "band": [cents(band_low), cents(band_high)], "ambiguous": True}
+    return {"price": price, "priceText": f"${price:,}", "total": total,
+            "band": [cents(band_low), cents(band_high)], "ambiguous": False}
+
+
+PAYMENT_MODE = {
+    "downPct": "3.5", "term": 30, "vaUsage": "first",
+    "rates": {k: str(v) for k, v in FIXTURE_RATES_30.items()},
+    # The program the test selects before switching modes: the page solves the
+    # shared price for the selected program.
+    "primary": "FHA",
+}
+
+
+# 2,500 is the page's default target (the plan's scenario). At 2,500 the VA and
+# USDA prices sit on a $500 rounding edge, so they are not asserted there; 3,050
+# is a typed target where all four programs are unambiguous, and also proves the
+# typed value is used.
+PAYMENT_TARGETS = [2500, 3050]
+
+
+def build_payment_mode(target):
+    pm = {**PAYMENT_MODE, "target": target}
+    programs = {p: solve_price(p, pm) for p in ["Conventional", "FHA", "VA", "USDA"]}
+    primary = programs[pm["primary"]]
+    assert not primary["ambiguous"], "choose a primary program whose solved price is unambiguous"
+    price = primary["price"]
+    taxes, insurance = price_scaled_escrow(price, where="price mode after switching back")
+    back = {"homePrice": f"{price:,}", "taxes": str(taxes), "insurance": str(insurance), "totals": {}}
+    for p in programs:
+        back["totals"][p] = dollars(total_at(p, price, pm, where=f"price mode {p}"), f"price mode {p}")
+    return {**pm, "solverTolerance": "payment within $1.00 of the target, then price rounded to the nearest $1,000",
+            "escrowAssumptions": {"taxPct": str(NASHVILLE_TAX_PCT), "insuranceRate": str(INSURANCE_RATE)},
+            "programs": programs, "afterSwitchBack": back}
+
+
+# ---------------------------------------------------------------------------
+# Loan limits (B6). Tennessee only, read straight from the government extracts
+# in scripts/data (see scripts/data/README.md for the source URLs and dates):
+#   conforming  FHFA 2026 Conforming Loan Limits, one unit (fhfa_cll_2026_tn.csv)
+#   FHA         HUD CY2026 FHA Forward Limits, one unit (hud_fha_forward_2026_tn.csv)
+# Other states' limits in src/data/taxRates.js are known to be stale (D-10) and are
+# not used. VA has had no county limit for full entitlement since 2020 (O-5), so no
+# VA value is asserted.
+# ---------------------------------------------------------------------------
+DATA = Path(__file__).resolve().parents[2] / "scripts" / "data"
+# The page's location names for these counties -> FIPS county code.
+TN_COUNTIES = {"Nashville/Davidson": "037", "Knoxville/Knox": "093", "Maury County": "119",
+               "Robertson County": "147"}
+
+
+def tn_limits():
+    import csv
+    conforming, fha = {}, {}
+    with open(DATA / "fhfa_cll_2026_tn.csv", newline="") as f:
+        for row in csv.DictReader(f):
+            conforming[row["FIPS County Code"]] = int(row["One-Unit Limit"])
+    with open(DATA / "hud_fha_forward_2026_tn.csv", newline="") as f:
+        for row in csv.DictReader(f):
+            fha[row["county_fips"]] = int(row["limit_1unit"])
+    return {name: {"Conventional": conforming[c], "FHA": fha[c]} for name, c in TN_COUNTIES.items()}
+
+
+def limit_case(id, title, metro, price, down_amt, limits):
+    base = price - down_amt
+    out = {}
+    for program in ["Conventional", "FHA"]:
+        limit = limits[metro][program]
+        over = base > limit
+        out[program] = {"over": over, "limit": f"${limit:,}", "loan": f"${base:,}"}
+        if over:
+            out[program]["neededDown"] = f"${price - limit:,}"
+    return {"id": id, "title": title, "metro": metro, "price": price, "downAmt": down_amt, "expected": out}
+
+
+def build_loan_limits():
+    limits = tn_limits()
+    d = limits["Nashville/Davidson"]
+    assert d == {"Conventional": 1029250, "FHA": 1029250}, d  # FHFA 2026 and HUD CY2026, Nashville MSA
+    cases = [
+        limit_case("davidson-at-limit", "base loan exactly the Davidson limit", "Nashville/Davidson",
+                   1100000, 1100000 - d["Conventional"], limits),
+        limit_case("davidson-over-by-1", "base loan $1 over the Davidson limit", "Nashville/Davidson",
+                   1100000, 1100000 - d["Conventional"] - 1, limits),
+        limit_case("knox-fha-over", "Knox: over the FHA limit, under the conforming limit", "Knoxville/Knox",
+                   700000, 70000, limits),
+        # Maury and Robertson are in the Nashville MSA (CBSA 34980) in both files.
+        limit_case("maury-nashville-msa", "Maury County, base loan between the default and Nashville MSA limits",
+                   "Maury County", 1000000, 100000, limits),
+        limit_case("robertson-nashville-msa", "Robertson County, same loan", "Robertson County",
+                   1000000, 100000, limits),
+    ]
+    return {"limits": limits, "cases": cases}
+
 def build():
     out = []
     for s in SCENARIOS:
         programs = {p: program_result(p, s) for p in ["Conventional", "FHA", "VA", "USDA"]}
         out.append({**s, "expected": programs})
-    return {"_generated_by": "tests/reference/e2e_expected.py (do not edit by hand)", "scenarios": out}
+    return {"_generated_by": "tests/reference/e2e_expected.py (do not edit by hand)", "scenarios": out,
+            "paymentMode": {str(t): build_payment_mode(t) for t in PAYMENT_TARGETS}, "loanLimits": build_loan_limits()}
 
 
 if __name__ == "__main__":

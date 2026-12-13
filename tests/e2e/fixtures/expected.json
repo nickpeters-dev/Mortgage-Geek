@@ -1500,5 +1500,265 @@
         }
       }
     }
-  ]
+  ],
+  "paymentMode": {
+    "2500": {
+      "downPct": "3.5",
+      "term": 30,
+      "vaUsage": "first",
+      "rates": {
+        "Conventional": "6.500",
+        "FHA": "6.250",
+        "VA": "6.125",
+        "USDA": "6.250"
+      },
+      "primary": "FHA",
+      "target": 2500,
+      "solverTolerance": "payment within $1.00 of the target, then price rounded to the nearest $1,000",
+      "escrowAssumptions": {
+        "taxPct": "0.95",
+        "insuranceRate": "0.0035"
+      },
+      "programs": {
+        "Conventional": {
+          "price": 329000,
+          "priceText": "$329,000",
+          "total": "$2,500",
+          "band": [
+            "$328,800.85",
+            "$329,052.63"
+          ],
+          "ambiguous": false
+        },
+        "FHA": {
+          "price": 330000,
+          "priceText": "$330,000",
+          "total": "$2,498",
+          "band": [
+            "$330,150.92",
+            "$330,315.79"
+          ],
+          "ambiguous": false
+        },
+        "VA": {
+          "price": null,
+          "band": [
+            "$353,284.58",
+            "$353,618.50"
+          ],
+          "ambiguous": true
+        },
+        "USDA": {
+          "price": null,
+          "band": [
+            "$339,193.70",
+            "$339,512.04"
+          ],
+          "ambiguous": true
+        }
+      },
+      "afterSwitchBack": {
+        "homePrice": "330,000",
+        "taxes": "261",
+        "insurance": "96",
+        "totals": {
+          "Conventional": "$2,508",
+          "FHA": "$2,498",
+          "VA": "$2,334",
+          "USDA": "$2,430"
+        }
+      }
+    },
+    "3050": {
+      "downPct": "3.5",
+      "term": 30,
+      "vaUsage": "first",
+      "rates": {
+        "Conventional": "6.500",
+        "FHA": "6.250",
+        "VA": "6.125",
+        "USDA": "6.250"
+      },
+      "primary": "FHA",
+      "target": 3050,
+      "solverTolerance": "payment within $1.00 of the target, then price rounded to the nearest $1,000",
+      "escrowAssumptions": {
+        "taxPct": "0.95",
+        "insuranceRate": "0.0035"
+      },
+      "programs": {
+        "Conventional": {
+          "price": 401000,
+          "priceText": "$401,000",
+          "total": "$3,048",
+          "band": [
+            "$401,066.46",
+            "$401,373.32"
+          ],
+          "ambiguous": false
+        },
+        "FHA": {
+          "price": 403000,
+          "priceText": "$403,000",
+          "total": "$3,052",
+          "band": [
+            "$402,747.13",
+            "$402,901.27"
+          ],
+          "ambiguous": false
+        },
+        "VA": {
+          "price": 431000,
+          "priceText": "$431,000",
+          "total": "$3,048",
+          "band": [
+            "$431,087.33",
+            "$431,368.42"
+          ],
+          "ambiguous": false
+        },
+        "USDA": {
+          "price": 414000,
+          "priceText": "$414,000",
+          "total": "$3,050",
+          "band": [
+            "$413,844.96",
+            "$414,163.30"
+          ],
+          "ambiguous": false
+        }
+      },
+      "afterSwitchBack": {
+        "homePrice": "403,000",
+        "taxes": "319",
+        "insurance": "118",
+        "totals": {
+          "Conventional": "$3,064",
+          "FHA": "$3,052",
+          "VA": "$2,851",
+          "USDA": "$2,969"
+        }
+      }
+    }
+  },
+  "loanLimits": {
+    "limits": {
+      "Nashville/Davidson": {
+        "Conventional": 1029250,
+        "FHA": 1029250
+      },
+      "Knoxville/Knox": {
+        "Conventional": 832750,
+        "FHA": 541287
+      },
+      "Maury County": {
+        "Conventional": 1029250,
+        "FHA": 1029250
+      },
+      "Robertson County": {
+        "Conventional": 1029250,
+        "FHA": 1029250
+      }
+    },
+    "cases": [
+      {
+        "id": "davidson-at-limit",
+        "title": "base loan exactly the Davidson limit",
+        "metro": "Nashville/Davidson",
+        "price": 1100000,
+        "downAmt": 70750,
+        "expected": {
+          "Conventional": {
+            "over": false,
+            "limit": "$1,029,250",
+            "loan": "$1,029,250"
+          },
+          "FHA": {
+            "over": false,
+            "limit": "$1,029,250",
+            "loan": "$1,029,250"
+          }
+        }
+      },
+      {
+        "id": "davidson-over-by-1",
+        "title": "base loan $1 over the Davidson limit",
+        "metro": "Nashville/Davidson",
+        "price": 1100000,
+        "downAmt": 70749,
+        "expected": {
+          "Conventional": {
+            "over": true,
+            "limit": "$1,029,250",
+            "loan": "$1,029,251",
+            "neededDown": "$70,750"
+          },
+          "FHA": {
+            "over": true,
+            "limit": "$1,029,250",
+            "loan": "$1,029,251",
+            "neededDown": "$70,750"
+          }
+        }
+      },
+      {
+        "id": "knox-fha-over",
+        "title": "Knox: over the FHA limit, under the conforming limit",
+        "metro": "Knoxville/Knox",
+        "price": 700000,
+        "downAmt": 70000,
+        "expected": {
+          "Conventional": {
+            "over": false,
+            "limit": "$832,750",
+            "loan": "$630,000"
+          },
+          "FHA": {
+            "over": true,
+            "limit": "$541,287",
+            "loan": "$630,000",
+            "neededDown": "$158,713"
+          }
+        }
+      },
+      {
+        "id": "maury-nashville-msa",
+        "title": "Maury County, base loan between the default and Nashville MSA limits",
+        "metro": "Maury County",
+        "price": 1000000,
+        "downAmt": 100000,
+        "expected": {
+          "Conventional": {
+            "over": false,
+            "limit": "$1,029,250",
+            "loan": "$900,000"
+          },
+          "FHA": {
+            "over": false,
+            "limit": "$1,029,250",
+            "loan": "$900,000"
+          }
+        }
+      },
+      {
+        "id": "robertson-nashville-msa",
+        "title": "Robertson County, same loan",
+        "metro": "Robertson County",
+        "price": 1000000,
+        "downAmt": 100000,
+        "expected": {
+          "Conventional": {
+            "over": false,
+            "limit": "$1,029,250",
+            "loan": "$900,000"
+          },
+          "FHA": {
+            "over": false,
+            "limit": "$1,029,250",
+            "loan": "$900,000"
+          }
+        }
+      }
+    ]
+  }
 }
