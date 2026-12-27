@@ -1,0 +1,108 @@
+# Quote Engine spec (engine version 1.0.0)
+
+The rules the Geek Log quote engine implements. The JS engine
+(src/components/geeklog/quotes/quoteEngine.js) and the independent Python
+reference (tests/reference/quote_engine_reference.py) are both written from
+this file. Neither is derived from the other.
+
+## Units
+
+- Every money value is an integer number of cents.
+- Percents are plain decimal numbers: 5.5 means 5.5 percent.
+- "round" means round half away from zero to a whole cent.
+- "floor to dollar" means the largest whole-dollar amount (multiple of 100
+  cents) that does not exceed the value.
+
+## Inputs (one option)
+
+| Field | Type | Meaning |
+|---|---|---|
+| program | "Conventional", "FHA", "VA", "USDA" | |
+| termYears | int | n = termYears x 12 payments |
+| ratePct | number | note rate |
+| salesPrice | cents | line A |
+| downPaymentPct | number | |
+| pointsPct | number | discount points, percent of total loan |
+| improvements | cents | line B |
+| land | cents | line C |
+| refinancePayoff | cents | line D (hidden in v1, still summed) |
+| debtsPaidOff | cents | line E |
+| otherNewLoans | cents | line J |
+| fhaAnnualMipPct | number | FHA only |
+| convMiFactorPct | number | Conventional only, annual MI factor |
+| vaUse | "first" or "subsequent" | VA only |
+| vaExempt | bool | VA only |
+| financeUpfront | bool | finance the upfront MI, funding fee or guarantee fee |
+| interestDays | int | days of prepaid interest |
+| insuranceMonthly, taxMonthly, hoaMonthly | cents | |
+| insurancePrepaidMonths, insuranceReserveMonths, taxPrepaidMonths, taxReserveMonths | int | |
+| aggregateAdjustment | cents, may be negative | |
+| fees | list of { name, section, amount (cents), sellerPaid (bool), financeCharge (bool) } | |
+| sellerCredit, lenderCredit, earnestMoney | cents | |
+| customCredits | list of { name, amount (cents) } | |
+
+## Calculation, in order
+
+1. down = round(salesPrice x downPaymentPct / 100).
+   baseLoan = floor to dollar(salesPrice - down).
+2. Upfront fee on the base loan:
+   - FHA: upfrontMi = round(baseLoan x 1.75 / 100).
+   - VA: rate = 0 if vaExempt; else if downPaymentPct >= 10: 1.25; else if
+     downPaymentPct >= 5: 1.5; else first use 2.15, subsequent use 3.3.
+     upfrontMi = round(baseLoan x rate / 100).
+   - USDA: upfrontMi = round(baseLoan x 1.00 / 100).
+   - Conventional: 0.
+   upfrontMiFinanced = floor to dollar(upfrontMi) when financeUpfront, else 0.
+   upfrontMiCash = upfrontMi - upfrontMiFinanced.
+3. totalLoan = baseLoan + upfrontMiFinanced. Line I = totalLoan.
+4. Monthly rate r = ratePct / 100 / 12. pi = round(P x r / (1 - (1 + r)^-n))
+   with P = totalLoan (if r = 0, round(P / n)).
+5. Scheduled amortization of a principal P0 at the note rate (used below):
+   payment = round(P0 x r / (1 - (1 + r)^-n)). Month k = 1..n has a beginning
+   balance b_k; b_1 = P0; interest_k = round(b_k x r);
+   b_(k+1) = b_k - (payment - interest_k). Balances are cents.
+6. Monthly mortgage insurance, as a list of n monthly amounts (miByMonth):
+   - FHA: amortize the BASE loan (step 5, P0 = baseLoan). For loan year y
+     (months 12y-11 .. 12y), avg_y = (sum of the 12 beginning balances) / 12;
+     mi_y = round(avg_y x fhaAnnualMipPct / 100 / 12). Every month of year y
+     gets mi_y. Duration: if baseLoan / salesPrice <= 0.90 then the first 132
+     months, otherwise all n months. Months after the duration get 0.
+   - USDA: same method with P0 = totalLoan and factor 0.35, all n months.
+   - Conventional: level = round(baseLoan x convMiFactorPct / 100 / 12).
+     Amortize totalLoan (step 5). Month k is charged `level` while its
+     beginning balance b_k > 0.78 x salesPrice, else 0.
+   - VA: 0 every month.
+   monthlyMi = miByMonth[0]. miMonths = count of months with MI > 0.
+7. perDiem = round(totalLoan x ratePct / 100 / 365).
+   prepaidInterest = perDiem x interestDays.
+8. insurancePrepaid = insuranceMonthly x insurancePrepaidMonths.
+   insuranceReserve = insuranceMonthly x insuranceReserveMonths.
+   taxPrepaid = taxMonthly x taxPrepaidMonths.
+   taxReserve = taxMonthly x taxReserveMonths.
+   prepaidsSubtotal = prepaidInterest + insurancePrepaid + insuranceReserve
+   + taxPrepaid + taxReserve + aggregateAdjustment.
+9. closingCostsSubtotal = sum of all fee amounts, seller-paid included.
+10. F = closingCostsSubtotal + prepaidsSubtotal + upfrontMi (the full
+    upfront amount, financed part included).
+11. G = round(totalLoan x pointsPct / 100). Points appear only in G.
+12. H = A + B + C + D + E + F + G.
+13. K = I + J.
+14. L = sellerCredit. M = lenderCredit + earnestMoney + sum(customCredits).
+    N = L + M.
+15. cashToClose = H - K - N.
+16. monthlyPayment = pi + monthlyMi + insuranceMonthly + taxMonthly + hoaMonthly.
+17. APR.
+    prepaidFinanceCharges = upfrontMi + prepaidInterest + G + sum of fee
+    amounts where financeCharge is true and sellerPaid is false.
+    amountFinanced = totalLoan - prepaidFinanceCharges.
+    Payment stream: month k = 1..n pays pi + miByMonth[k-1].
+    Find the monthly rate i where sum over k of payment_k / (1 + i)^k equals
+    amountFinanced. apr = round(i x 12 x 100, 3 decimals), half away from zero.
+
+## Outputs
+
+baseLoan, upfrontMi, upfrontMiFinanced, upfrontMiCash, totalLoan, pi,
+miByMonth (list of n), monthlyMi, miMonths, monthlyPayment, perDiem,
+prepaidInterest, insurancePrepaid, insuranceReserve, taxPrepaid, taxReserve,
+aggregateAdjustment, prepaidsSubtotal, closingCostsSubtotal, lines A through N
+(cents), cashToClose, prepaidFinanceCharges, amountFinanced, apr.
