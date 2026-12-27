@@ -1,0 +1,121 @@
+// Quotes API privacy and auth tests.
+//
+// 1. The client serializer and the server allow-list name the same fields.
+// 2. A customer name and street address never make it into a payload, and the
+//    server rejects them anywhere they might be smuggled in.
+// 3. Logged-out requests to every kind are rejected before any Redis call.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { computeQuote, OVERRIDE_KEYS } from "../src/components/geeklog/quotes/quoteEngine.js";
+import { blankDraft, buildQuotePayload, buildTemplatePayload, QUOTE_INPUT_KEYS, TEMPLATE_INPUT_KEYS, RESULT_KEYS, printFileName } from "../src/components/geeklog/quotes/quoteRecord.js";
+import { validate, QUOTE_SCHEMA, TEMPLATE_SCHEMA, QUOTE_INPUT_FIELDS, TEMPLATE_INPUT_FIELDS, RESULT_FIELDS, OVERRIDE_FIELDS } from "../api/geeklog/_quoteSchema.js";
+
+const scen = JSON.parse(readFileSync(new URL("./reference/quote_engine_scenarios.json", import.meta.url)));
+const fx1 = scen.scenarios.find((s) => s.id === "fixture1_fha").inputs;
+const sorted = (a) => [...a].sort();
+
+function fixtureDraft() {
+  const d = blankDraft("2026-12-27");
+  d.location = { city: "Franklin", state: "TN", zip: "37064", county: "Williamson" };
+  d.inputs = { ...d.inputs, ...fx1, fees: fx1.fees.map((f, i) => ({ id: `f-${i}`, ...f })) };
+  return d;
+}
+
+test("client field lists match the server allow-list", () => {
+  assert.deepEqual(sorted(QUOTE_INPUT_KEYS), sorted(Object.keys(QUOTE_INPUT_FIELDS)));
+  assert.deepEqual(sorted(TEMPLATE_INPUT_KEYS), sorted(Object.keys(TEMPLATE_INPUT_FIELDS)));
+  assert.deepEqual(sorted(RESULT_KEYS), sorted(Object.keys(RESULT_FIELDS)));
+  assert.deepEqual(sorted(OVERRIDE_KEYS), sorted(Object.keys(OVERRIDE_FIELDS)));
+  const { results } = computeQuote(fx1, {}, { quoteDate: "2026-12-27" });
+  assert.deepEqual(sorted(Object.keys(results)), sorted(RESULT_KEYS), "engine results are exactly the stored result keys");
+});
+
+test("a saved-quote payload validates and carries no customer name or street", () => {
+  const draft = fixtureDraft();
+  // Stray keys someone might add by mistake: none of them may travel.
+  draft.customerName = "ZZTEST";
+  draft.location.street = "999 Test Street";
+  draft.inputs.customerName = "ZZTEST";
+  draft.inputs.fees[0].note = "ZZTEST";
+  const { results } = computeQuote(draft.inputs, draft.overrides, { quoteDate: draft.quoteDate });
+  const payload = buildQuotePayload(draft, results);
+  const json = JSON.stringify(payload);
+  assert.ok(!json.includes("ZZTEST"));
+  assert.ok(!json.includes("999 Test Street"));
+  assert.equal(validate(payload, QUOTE_SCHEMA, "quote"), null);
+});
+
+test("a template payload validates and drops price, rate, points, dates and results", () => {
+  const draft = fixtureDraft();
+  draft.inputs.pointsPct = 0.5;
+  const t = buildTemplatePayload("FHA 3.5 Williamson", draft);
+  assert.equal(validate(t, TEMPLATE_SCHEMA, "template"), null);
+  for (const k of ["salesPrice", "ratePct", "pointsPct", "interestDays", "insuranceMonthly", "taxMonthly"]) assert.ok(!(k in t.inputs), k);
+  assert.deepEqual(Object.keys(t.location).sort(), ["county", "state"]);
+  assert.ok(!("results" in t) && !("quoteDate" in t));
+});
+
+test("the server rejects customer fields wherever they appear", () => {
+  const draft = fixtureDraft();
+  const { results } = computeQuote(draft.inputs, {}, { quoteDate: draft.quoteDate });
+  const good = buildQuotePayload(draft, results);
+  const cases = [
+    (p) => { p.customerName = "ZZTEST"; },
+    (p) => { p.location.street = "999 Test Street"; },
+    (p) => { p.location.address = "999 Test Street"; },
+    (p) => { p.options[0].inputs.borrower = "ZZTEST"; },
+    (p) => { p.options[0].inputs.fees[0].note = "ZZTEST"; },
+    (p) => { p.options[0].results.name = "ZZTEST"; },
+    (p) => { p.notes = "anything"; },
+  ];
+  for (const mutate of cases) {
+    const p = structuredClone(good);
+    mutate(p);
+    const err = validate(p, QUOTE_SCHEMA, "quote");
+    assert.match(err || "", /is not an allowed field/);
+    assert.ok(!err.includes("ZZTEST") && !err.includes("999"), "error never echoes the value");
+  }
+  const t = buildTemplatePayload("x", draft);
+  t.location.city = "Franklin";
+  assert.match(validate(t, TEMPLATE_SCHEMA, "template") || "", /not an allowed field/, "templates keep state and county only");
+});
+
+test("print file name is quote number and program only", () => {
+  assert.equal(printFileName("Q-0001", "FHA"), "Quote-Q-0001-FHA");
+});
+
+// Minimal req/res doubles for the Vercel handler.
+function call(handler, { method = "GET", query = {}, body = null, headers = {} } = {}) {
+  return new Promise((resolve) => {
+    const res = {
+      headers: {}, statusCode: 200,
+      setHeader(k, v) { this.headers[k] = v; },
+      status(c) { this.statusCode = c; return this; },
+      send(b) { resolve({ status: this.statusCode, body: JSON.parse(b) }); },
+    };
+    Promise.resolve(handler({ method, query, body, headers }, res));
+  });
+}
+
+test("logged-out requests to every quotes route are rejected", async () => {
+  process.env.GEEKLOG_SESSION_SECRET = "test-secret-not-real";
+  process.env.GEEKLOG_EXPORT_TOKEN = "export-token-not-real";
+  const { default: handler } = await import("../api/geeklog/quotes.js");
+  const reqs = [
+    { method: "GET", query: { type: "quotes" } },
+    { method: "GET", query: { type: "templates" } },
+    { method: "GET" },
+    ...["quote.create", "quote.delete", "template.create", "template.update", "template.rename", "template.delete"].map((kind) => ({ method: "POST", body: { kind } })),
+  ];
+  for (const r of reqs) {
+    const out = await call(handler, r);
+    assert.equal(out.status, 401, `${r.method} ${r.body?.kind || r.query?.type || ""}`);
+    const forged = await call(handler, { ...r, headers: { cookie: "gl_session=eyJ4IjoxfQ.forged" } });
+    assert.equal(forged.status, 401, "forged cookie");
+  }
+  // The export token may read, never write.
+  const w = await call(handler, { method: "POST", body: { kind: "quote.delete", number: "Q-0001" }, headers: { authorization: "Bearer export-token-not-real" } });
+  assert.equal(w.status, 403);
+});
