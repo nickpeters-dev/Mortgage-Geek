@@ -254,6 +254,8 @@ export function TabGlyph({ id, size = 22 }) {
     case "stats":
     case "ytd":
       return (<svg {...common}><path d="M3.6 16.9 9.2 11.3l3.4 3.4 7.8-7.8" /><path d="M15.4 6.9h5v5" /><path d="M3.6 20.6h17" /></svg>);
+    case "quotes":
+      return (<svg {...common}><path d="M6.2 2.9h8.2l4.4 4.4v12.4a1.4 1.4 0 0 1-1.4 1.4H6.2a1.4 1.4 0 0 1-1.4-1.4V4.3a1.4 1.4 0 0 1 1.4-1.4Z" /><path d="M14.2 3.1v4.4h4.4M8.4 12.2h7.2M8.4 16h4.6" /></svg>);
     case "followups":
       return (<svg {...common}><path d="M12 3.4a5.9 5.9 0 0 0-5.9 5.9c0 4.4-1.55 5.7-1.55 5.7h14.9s-1.55-1.3-1.55-5.7A5.9 5.9 0 0 0 12 3.4Z" /><path d="M9.9 18.1a2.25 2.25 0 0 0 4.2 0" /></svg>);
     default:

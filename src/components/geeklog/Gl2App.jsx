@@ -14,6 +14,7 @@ import { YtdContent } from "./Gl2Ytd";
 import { ProspectingContent } from "./prospecting/ProspectingContent";
 import { FollowUpsContent } from "./prospecting/FollowUpsContent";
 import { SoiContent } from "./prospecting/SoiContent";
+import { QuotesContent } from "./quotes/QuotesContent";
 import { BestDayFlash, TargetBurst, RecapSeal } from "./Gl2Rewards";
 import { StoryCard } from "./StoryCard";
 import { ALL_KEYS, CONV_SUBS, STREAK_FLOOR, emptyDay, normalizeDay, convOf } from "./gl2Model";
@@ -89,7 +90,7 @@ export function Gl2App({ apiKey, onSignOut = null }) {
   // board owns the whole screen. Every other tab and all of mobile stay at
   // APP_MAX.
   const isNarrow = useIsMobile(899);
-  const columnMax = (tab === "followups" || tab === "soi" || tab === "leads") && !isNarrow ? "100%" : APP_MAX;
+  const columnMax = (tab === "followups" || tab === "soi" || tab === "leads" || tab === "quotes") && !isNarrow ? "100%" : APP_MAX;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [correctionOpen, setCorrectionOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState(todayKey);
@@ -499,6 +500,12 @@ export function Gl2App({ apiKey, onSignOut = null }) {
           {/* Closings and SOI are not bottom tabs; they open from the dollar and
               SOI buttons in the Today header. */}
           {tab === "closings" && <ClosingsContent closings={closings} year={year} />}
+          {/* Quotes is desktop only: only the top nav links to it. It stays
+              mounted at every width on purpose. Printing re-evaluates width
+              media queries against the paper, which flips isNarrow; unmounting
+              here would drop the printout (and the in-memory customer name)
+              mid-print. */}
+          {tab === "quotes" && <QuotesContent />}
           {tab === "soi" && <SoiContent apiKey={apiKey} onOpenFollowUps={() => setTab("followups")} />}
         </div>
 

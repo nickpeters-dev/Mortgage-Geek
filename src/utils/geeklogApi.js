@@ -434,3 +434,26 @@ export function saveDeadKeepalive(key, id, action) {
 export async function saveManualContact(key, contact) {
   return prospectsFetch(key, "/membership", membershipBody({ kind: "manual", contact }));
 }
+
+// ── Quotes tab ─────────────────────────────────────────────────────────────
+// /api/geeklog/quotes. Payloads come only from the serializers in
+// components/geeklog/quotes/quoteRecord.js; customer name and street address
+// are never passed to these functions.
+
+// GET -> { quotes: [...], templates: [...] }, each newest first.
+export async function fetchQuotesAndTemplates() {
+  return request(null, `/quotes?type=all`);
+}
+
+const quotesPost = (body) => request(null, `/quotes`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export const createQuote = (quote) => quotesPost({ kind: "quote.create", quote });
+export const deleteQuote = (number) => quotesPost({ kind: "quote.delete", number });
+export const createTemplate = (template) => quotesPost({ kind: "template.create", template });
+export const updateTemplate = (id, template) => quotesPost({ kind: "template.update", id, template });
+export const renameTemplate = (id, name) => quotesPost({ kind: "template.rename", id, name });
+export const deleteTemplate = (id) => quotesPost({ kind: "template.delete", id });
