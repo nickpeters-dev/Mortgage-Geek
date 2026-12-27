@@ -28,7 +28,7 @@ getcontext().prec = 50
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCENARIOS = os.path.join(HERE, "quote_engine_scenarios.json")
 EXPECTED = os.path.join(HERE, "quote_engine_expected.json")
-ENGINE_VERSION = "1.0.0"
+ENGINE_VERSION = "1.1.0"
 
 HUNDRED = D(100)
 TWELVE = D(12)

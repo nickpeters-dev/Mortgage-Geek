@@ -1,5 +1,5 @@
 {
- "engineVersion": "1.0.0",
+ "engineVersion": "1.1.0",
  "generatedBy": "tests/reference/quote_engine_reference.py",
  "results": {
   "fixture1_fha": {

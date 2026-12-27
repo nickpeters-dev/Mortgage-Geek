@@ -13,7 +13,7 @@
 // blocking checks exist to catch: a total that no longer equals its parts
 // stops Save and Print.
 
-import { PROGRAM_RATES, vaFundingFeePct, sellerCreditLimitCents, FEE_SECTION_IDS } from "./quoteConfig.js";
+import { PROGRAM_RATES, MIN_DOWN_PCT, USDA_TERM_YEARS, vaFundingFeePct, sellerCreditLimitCents, ipcRule, FEE_SECTION_IDS, normalizeSection } from "./quoteConfig.js";
 import { roundCents, floorDollar, levelPayment, beginningBalances, yearlyAveragePremium, aprFromStream } from "./quoteMath.js";
 
 // Every key an override may target, in editor order.
@@ -103,7 +103,7 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
   const sectionSubtotals = {};
   for (const id of FEE_SECTION_IDS) sectionSubtotals[id] = 0;
   for (const f of fees) {
-    const id = FEE_SECTION_IDS.includes(f.section) ? f.section : "other";
+    const id = normalizeSection(f.section);
     sectionSubtotals[id] += int(f.amount);
   }
   const sectionsSum = sum(Object.values(sectionSubtotals));
@@ -146,6 +146,8 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
   if (!context.quoteDate) errors.push("Quote date is missing.");
   if (!Number.isFinite(apr) || apr <= 0) errors.push("APR is missing.");
   if (upfrontMiFinanced > upfrontMi) errors.push("Financed upfront amount is more than the upfront fee.");
+  if (downPct < (MIN_DOWN_PCT[program] ?? 0)) errors.push(`${program} needs at least ${MIN_DOWN_PCT[program]}% down.`);
+  if (program === "USDA" && int(inputs.termYears) !== USDA_TERM_YEARS) errors.push("USDA loans are 30-year only.");
   mismatch("Total loan amount (I)", totalLoan, baseLoan + upfrontMiFinanced);
   mismatch("Closing costs subtotal", closingCostsSubtotal, sectionsSum);
   mismatch("Prepaids and escrow subtotal", prepaidsSubtotal, prepaidsParts);
@@ -156,8 +158,15 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
   mismatch("Cash to close", cashToClose, H - K - N);
   mismatch("Total monthly payment", monthlyPayment, paymentParts);
 
+  // Interested party contribution limit. Over it blocks Save and Print,
+  // except VA, whose limit here is an estimate (see quoteConfig.js).
+  const ipc = ipcRule({ program, salesPrice: A, baseLoan });
   const sellerCreditLimit = sellerCreditLimitCents({ program, salesPrice: A, baseLoan, closingCostsSubtotal });
-  if (L > sellerCreditLimit) warnings.push(`Seller credit is more than the ${program} limit of ${money(sellerCreditLimit)}.`);
+  if (L > sellerCreditLimit) {
+    const msg = `Seller credit (${money(L)}) is more than the ${program} IPC limit of ${money(sellerCreditLimit)}.`;
+    if (ipc.blocks) errors.push(msg);
+    else warnings.push(`${msg} The VA limit is an estimate: check what counts as normal closing costs.`);
+  }
   if (L < sellerPaidFees) warnings.push(`Seller credit (${money(L)}) is less than the fees marked seller-paid (${money(sellerPaidFees)}).`);
   const costCredits = L + int(inputs.lenderCredit) + sum(customCredits.map((c) => int(c.amount)));
   if (costCredits > F + G) warnings.push(`Seller, lender and other credits (${money(costCredits)}) are more than the costs they can pay (${money(F + G)}).`);
@@ -169,5 +178,6 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
     aggregateAdjustment, prepaidsSubtotal, closingCostsSubtotal, sectionSubtotals, sellerPaidFees,
     lines, cashToClose, prepaidFinanceCharges, amountFinanced, apr,
   };
-  return { results, miByMonth, computed: { apr: computedApr }, checks: { errors, warnings, canSave: errors.length === 0 } };
+  const limits = { ipc: { ...ipc, limit: sellerCreditLimit, over: L > sellerCreditLimit } };
+  return { results, miByMonth, computed: { apr: computedApr }, limits, checks: { errors, warnings, canSave: errors.length === 0 } };
 }

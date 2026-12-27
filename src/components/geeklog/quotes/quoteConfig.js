@@ -8,9 +8,13 @@
 
 import { fhaMiRate } from "../../../utils/mortgageMath.js";
 
-export const QUOTE_ENGINE_VERSION = "1.0.0";
+export const QUOTE_ENGINE_VERSION = "1.1.0";
 
 export const QUOTE_PROGRAMS = ["Conventional", "FHA", "VA", "USDA"];
+
+// Eligibility, the same rules the public Cash to Close tool applies.
+export const MIN_DOWN_PCT = { Conventional: 3, FHA: 3.5, VA: 0, USDA: 0 };
+export const USDA_TERM_YEARS = 30;
 
 export const PROGRAM_RATES = {
   FHA: {
@@ -54,35 +58,56 @@ export function vaFundingFeePct({ vaUse, vaExempt, downPaymentPct }) {
   return t.under5;
 }
 
-// Seller concession limits, primary residence, purchase. Used only for a
-// non-blocking warning. Same figures as the site's Seller Concessions deep
-// dive (src/components/SellerConcessionsGrid.jsx). VA's 4% applies to
-// concessions beyond normal closing costs, so the VA limit here is the fee
-// total plus 4% of the price (price stands in for the VA reasonable value).
+// Interested party contribution (IPC) limits: seller concessions, primary
+// residence, purchase. Same figures as the site's Seller Concessions deep dive
+// (src/components/SellerConcessionsGrid.jsx), the only place the site states
+// them. Over the limit blocks Save and Print for FHA, USDA and Conventional.
+// VA only warns: its 4% applies to concessions beyond normal closing costs, so
+// the limit here (closing costs plus 4% of the price, price standing in for
+// the VA reasonable value) is an estimate, not the rule itself.
 export const SELLER_CREDIT_LIMITS = {
   source: "Fannie Mae B3-4.1-02, HUD 4000.1, VA Lenders Handbook ch. 8, USDA HB-1-3555 (as summarized on the Seller Concessions deep dive)",
   lastVerified: "2026-12-27",
 };
 
-export function sellerCreditLimitCents({ program, salesPrice, baseLoan, closingCostsSubtotal }) {
-  const pct = (p) => Math.floor((salesPrice * p) / 100);
-  if (program === "FHA" || program === "USDA") return pct(6);
-  if (program === "VA") return closingCostsSubtotal + pct(4);
+// The rule that applies, for the editor's IPC box.
+export function ipcRule({ program, salesPrice, baseLoan }) {
+  if (program === "FHA" || program === "USDA") return { pct: 6, basis: "of the price", blocks: true };
+  if (program === "VA") return { pct: 4, basis: "of the price, plus normal closing costs", blocks: false };
   const ltv = salesPrice > 0 ? baseLoan / salesPrice : 1;
-  if (ltv > 0.9) return pct(3);
-  if (ltv > 0.75) return pct(6);
-  return pct(9);
+  if (ltv > 0.9) return { pct: 3, basis: "of the price (LTV over 90%)", blocks: true };
+  if (ltv > 0.75) return { pct: 6, basis: "of the price (LTV over 75% to 90%)", blocks: true };
+  return { pct: 9, basis: "of the price (LTV 75% or less)", blocks: true };
 }
 
-// Fee sections. Our own grouping, deliberately not the Loan Estimate's.
+export function sellerCreditLimitCents({ program, salesPrice, baseLoan, closingCostsSubtotal }) {
+  const { pct } = ipcRule({ program, salesPrice, baseLoan });
+  const limit = Math.floor((salesPrice * pct) / 100);
+  return program === "VA" ? closingCostsSubtotal + limit : limit;
+}
+
+// Fee sections and line numbers follow the owner's loan worksheet (the 800
+// to 1300 series), so a quoted fee can be found by number with a customer.
+// Prepaids (900) and escrow reserves (1000) are calculated, not fee rows; the
+// printout numbers them with PREPAID_LINES.
 export const FEE_SECTIONS = [
-  { id: "lender", label: "Lender fees" },
-  { id: "services", label: "Appraisal, inspections and reports" },
-  { id: "title", label: "Title and settlement" },
-  { id: "government", label: "Recording and transfer taxes" },
-  { id: "other", label: "Other costs" },
+  { id: "800", label: "800. Items payable in connection with the loan", first: 801, last: 835 },
+  { id: "1100", label: "1100. Title charges", first: 1101, last: 1199 },
+  { id: "1200", label: "1200. Government recording and transfer charges", first: 1201, last: 1299 },
+  { id: "1300", label: "1300. Additional settlement charges", first: 1301, last: 1399 },
 ];
 export const FEE_SECTION_IDS = FEE_SECTIONS.map((s) => s.id);
+
+// Quotes saved under engine 1.0.0 used named sections. Read them as the
+// worksheet series they belong to.
+export const LEGACY_SECTIONS = { lender: "800", services: "800", title: "1100", government: "1200", other: "1300" };
+export const normalizeSection = (id) => (FEE_SECTION_IDS.includes(id) ? id : LEGACY_SECTIONS[id] || "1300");
+
+export const PREPAID_LINES = {
+  points: "802", perDiem: "901", upfrontFHA: "902", upfrontUSDA: "902", upfrontVA: "905",
+  insurancePrepaid: "903", taxPrepaid: "904", insuranceReserve: "1002", taxReserve: "1004", aggregateAdjustment: "1011",
+};
+export const upfrontLine = (program) => PREPAID_LINES[`upfront${program}`] || null;
 
 // Upfront fee label by program, for the editor and the printout.
 export function upfrontLabel(program) {

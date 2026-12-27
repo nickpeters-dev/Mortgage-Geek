@@ -10,7 +10,8 @@
 //
 // Pure: no React, no network, no storage.
 
-import { QUOTE_ENGINE_VERSION, PROGRAM_RATES } from "./quoteConfig.js";
+import { QUOTE_ENGINE_VERSION, PROGRAM_RATES, normalizeSection } from "./quoteConfig.js";
+import { DEFAULT_STATE, DEFAULT_COUNTY, CLOSING_DAYS_OUT, addDaysIso, allAuto, noAuto, defaultFees } from "./quoteDefaults.js";
 import { OVERRIDE_KEYS } from "./quoteEngine.js";
 
 export const TEMPLATE_INPUT_KEYS = [
@@ -47,14 +48,20 @@ export function defaultInputs() {
   };
 }
 
+// A new quote starts as a Tennessee closing 30 days out with the Cash to
+// Close fees, every Cash to Close value on auto. `auto`, `feeTyped` and
+// `waiveEscrows` are editor state: the serializers below never copy them.
 export function blankDraft(todayIso) {
   return {
-    location: { city: "", state: "TN", zip: "", county: "" },
+    location: { city: "", state: DEFAULT_STATE, zip: "", county: DEFAULT_COUNTY },
     quoteDate: todayIso,
     goodThrough: "",
-    closingDate: "",
-    inputs: defaultInputs(),
+    closingDate: addDaysIso(todayIso, CLOSING_DAYS_OUT),
+    inputs: { ...defaultInputs(), fees: defaultFees(newRowId) },
     overrides: {},
+    auto: allAuto(),
+    feeTyped: {},
+    waiveEscrows: false,
   };
 }
 
@@ -63,7 +70,13 @@ const pick = (obj, keys) => {
   for (const k of keys) if (obj && obj[k] !== undefined) out[k] = obj[k];
   return out;
 };
-const cleanFees = (fees) => (fees || []).map((f) => pick(f, ["id", "name", "section", "amount", "sellerPaid", "financeCharge"]));
+// Fees saved under engine 1.0.0 have named sections; read them as the
+// worksheet series.
+const cleanFees = (fees) => (fees || []).map((f) => {
+  const out = pick(f, ["id", "name", "section", "line", "auto", "amount", "sellerPaid", "financeCharge"]);
+  out.section = normalizeSection(out.section);
+  return out;
+});
 const cleanCredits = (cs) => (cs || []).map((c) => pick(c, ["id", "name", "amount"]));
 const cleanInputs = (inputs, keys) => {
   const out = pick(inputs, keys);
@@ -96,7 +109,9 @@ export function buildTemplatePayload(name, draft) {
 }
 
 // Draft from a saved quote (Duplicate as New Quote). Overrides carry over and
-// stay marked; dates reset to today. Name and street are never in a record.
+// stay marked; dates reset to today. Monthly amounts, interest days and tax
+// months stay as saved (auto off); formula fees still follow the price.
+// Name and street are never in a record.
 export function draftFromQuote(quote, todayIso) {
   const opt = quote.options[0];
   return {
@@ -106,10 +121,15 @@ export function draftFromQuote(quote, todayIso) {
     closingDate: "",
     inputs: { ...defaultInputs(), ...opt.inputs, fees: cleanFees(opt.inputs.fees), customCredits: cleanCredits(opt.inputs.customCredits) },
     overrides: { ...(opt.overrides || {}) },
+    auto: noAuto(),
+    feeTyped: {},
+    waiveEscrows: false,
   };
 }
 
-// Draft from a template (New Quote from template, or Edit template).
+// Draft from a template (New Quote from template, or Edit template). The
+// template's fees replace the Cash to Close defaults. Tax reserve months
+// follow the closing date (auto), since they depend on the closing month.
 export function draftFromTemplate(template, todayIso) {
   const d = blankDraft(todayIso);
   return {

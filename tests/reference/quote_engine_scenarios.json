@@ -1,5 +1,5 @@
 {
- "engineVersion": "1.0.0",
+ "engineVersion": "1.1.0",
  "scenarios": [
   {
    "id": "fixture1_fha",
@@ -32,108 +32,123 @@
     "fees": [
      {
       "name": "Processing",
-      "section": "lender",
+      "section": "800",
       "amount": 25000,
       "sellerPaid": true,
-      "financeCharge": true
+      "financeCharge": true,
+      "line": "801"
      },
      {
       "name": "Origination charge",
-      "section": "lender",
+      "section": "800",
       "amount": 99500,
       "sellerPaid": true,
-      "financeCharge": true
+      "financeCharge": true,
+      "line": "801"
      },
      {
       "name": "Appraisal",
-      "section": "services",
+      "section": "800",
       "amount": 55000,
       "sellerPaid": false,
-      "financeCharge": false
+      "financeCharge": false,
+      "line": "804"
      },
      {
       "name": "Electronic recording service",
-      "section": "title",
+      "section": "1100",
       "amount": 1400,
       "sellerPaid": false,
-      "financeCharge": true
+      "financeCharge": true,
+      "line": "1101"
      },
      {
       "name": "Title exam",
-      "section": "title",
+      "section": "1100",
       "amount": 12500,
       "sellerPaid": false,
-      "financeCharge": false
+      "financeCharge": false,
+      "line": "1101"
      },
      {
       "name": "CPL",
-      "section": "title",
+      "section": "1100",
       "amount": 5000,
       "sellerPaid": false,
-      "financeCharge": true
+      "financeCharge": true,
+      "line": "1101"
      },
      {
       "name": "Settlement or closing",
-      "section": "title",
+      "section": "1100",
       "amount": 39500,
       "sellerPaid": false,
-      "financeCharge": true
+      "financeCharge": true,
+      "line": "1102"
      },
      {
       "name": "Owner's title",
-      "section": "title",
+      "section": "1100",
       "amount": 21946,
       "sellerPaid": false,
-      "financeCharge": false
+      "financeCharge": false,
+      "line": "1103"
      },
      {
       "name": "Lender's title",
-      "section": "title",
+      "section": "1100",
       "amount": 129424,
       "sellerPaid": false,
-      "financeCharge": false
+      "financeCharge": false,
+      "line": "1104"
      },
      {
       "name": "Recording",
-      "section": "government",
+      "section": "1200",
       "amount": 16600,
       "sellerPaid": false,
-      "financeCharge": false
+      "financeCharge": false,
+      "line": "1202"
      },
      {
       "name": "State tax/stamps",
-      "section": "government",
+      "section": "1200",
       "amount": 200412,
       "sellerPaid": false,
-      "financeCharge": false
+      "financeCharge": false,
+      "line": "1205"
      },
      {
       "name": "Pest",
-      "section": "services",
+      "section": "1300",
       "amount": 3500,
       "sellerPaid": false,
-      "financeCharge": false
+      "financeCharge": false,
+      "line": "1303"
      },
      {
       "name": "HOA one month",
-      "section": "other",
+      "section": "1300",
       "amount": 3500,
       "sellerPaid": false,
-      "financeCharge": false
+      "financeCharge": false,
+      "line": "1310"
      },
      {
       "name": "HOA working capital",
-      "section": "other",
+      "section": "1300",
       "amount": 50000,
       "sellerPaid": false,
-      "financeCharge": false
+      "financeCharge": false,
+      "line": "1312"
      },
      {
       "name": "HOA transfer",
-      "section": "other",
+      "section": "1300",
       "amount": 25000,
       "sellerPaid": false,
-      "financeCharge": false
+      "financeCharge": false,
+      "line": "1313"
      }
     ],
     "sellerCredit": 500000,
@@ -173,63 +188,63 @@
     "fees": [
      {
       "name": "Origination charge",
-      "section": "lender",
+      "section": "800",
       "amount": 125000,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Underwriting",
-      "section": "lender",
+      "section": "800",
       "amount": 89500,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Appraisal",
-      "section": "services",
+      "section": "800",
       "amount": 60000,
       "sellerPaid": false,
       "financeCharge": false
      },
      {
       "name": "Credit report",
-      "section": "services",
+      "section": "800",
       "amount": 6500,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Settlement or closing",
-      "section": "title",
+      "section": "1100",
       "amount": 45000,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Lender's title",
-      "section": "title",
+      "section": "1100",
       "amount": 110000,
       "sellerPaid": false,
       "financeCharge": false
      },
      {
       "name": "Owner's title",
-      "section": "title",
+      "section": "1100",
       "amount": 30000,
       "sellerPaid": true,
       "financeCharge": false
      },
      {
       "name": "Recording",
-      "section": "government",
+      "section": "1200",
       "amount": 17500,
       "sellerPaid": false,
       "financeCharge": false
      },
      {
       "name": "State tax/stamps",
-      "section": "government",
+      "section": "1200",
       "amount": 150000,
       "sellerPaid": false,
       "financeCharge": false
@@ -277,63 +292,63 @@
     "fees": [
      {
       "name": "Origination charge",
-      "section": "lender",
+      "section": "800",
       "amount": 125000,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Underwriting",
-      "section": "lender",
+      "section": "800",
       "amount": 89500,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Appraisal",
-      "section": "services",
+      "section": "800",
       "amount": 60000,
       "sellerPaid": false,
       "financeCharge": false
      },
      {
       "name": "Credit report",
-      "section": "services",
+      "section": "800",
       "amount": 6500,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Settlement or closing",
-      "section": "title",
+      "section": "1100",
       "amount": 45000,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Lender's title",
-      "section": "title",
+      "section": "1100",
       "amount": 110000,
       "sellerPaid": false,
       "financeCharge": false
      },
      {
       "name": "Owner's title",
-      "section": "title",
+      "section": "1100",
       "amount": 30000,
       "sellerPaid": true,
       "financeCharge": false
      },
      {
       "name": "Recording",
-      "section": "government",
+      "section": "1200",
       "amount": 17500,
       "sellerPaid": false,
       "financeCharge": false
      },
      {
       "name": "State tax/stamps",
-      "section": "government",
+      "section": "1200",
       "amount": 150000,
       "sellerPaid": false,
       "financeCharge": false
@@ -376,63 +391,63 @@
     "fees": [
      {
       "name": "Origination charge",
-      "section": "lender",
+      "section": "800",
       "amount": 125000,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Underwriting",
-      "section": "lender",
+      "section": "800",
       "amount": 89500,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Appraisal",
-      "section": "services",
+      "section": "800",
       "amount": 60000,
       "sellerPaid": false,
       "financeCharge": false
      },
      {
       "name": "Credit report",
-      "section": "services",
+      "section": "800",
       "amount": 6500,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Settlement or closing",
-      "section": "title",
+      "section": "1100",
       "amount": 45000,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Lender's title",
-      "section": "title",
+      "section": "1100",
       "amount": 110000,
       "sellerPaid": false,
       "financeCharge": false
      },
      {
       "name": "Owner's title",
-      "section": "title",
+      "section": "1100",
       "amount": 30000,
       "sellerPaid": true,
       "financeCharge": false
      },
      {
       "name": "Recording",
-      "section": "government",
+      "section": "1200",
       "amount": 17500,
       "sellerPaid": false,
       "financeCharge": false
      },
      {
       "name": "State tax/stamps",
-      "section": "government",
+      "section": "1200",
       "amount": 150000,
       "sellerPaid": false,
       "financeCharge": false
@@ -475,63 +490,63 @@
     "fees": [
      {
       "name": "Origination charge",
-      "section": "lender",
+      "section": "800",
       "amount": 125000,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Underwriting",
-      "section": "lender",
+      "section": "800",
       "amount": 89500,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Appraisal",
-      "section": "services",
+      "section": "800",
       "amount": 60000,
       "sellerPaid": false,
       "financeCharge": false
      },
      {
       "name": "Credit report",
-      "section": "services",
+      "section": "800",
       "amount": 6500,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Settlement or closing",
-      "section": "title",
+      "section": "1100",
       "amount": 45000,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Lender's title",
-      "section": "title",
+      "section": "1100",
       "amount": 110000,
       "sellerPaid": false,
       "financeCharge": false
      },
      {
       "name": "Owner's title",
-      "section": "title",
+      "section": "1100",
       "amount": 30000,
       "sellerPaid": true,
       "financeCharge": false
      },
      {
       "name": "Recording",
-      "section": "government",
+      "section": "1200",
       "amount": 17500,
       "sellerPaid": false,
       "financeCharge": false
      },
      {
       "name": "State tax/stamps",
-      "section": "government",
+      "section": "1200",
       "amount": 150000,
       "sellerPaid": false,
       "financeCharge": false
@@ -574,63 +589,63 @@
     "fees": [
      {
       "name": "Origination charge",
-      "section": "lender",
+      "section": "800",
       "amount": 125000,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Underwriting",
-      "section": "lender",
+      "section": "800",
       "amount": 89500,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Appraisal",
-      "section": "services",
+      "section": "800",
       "amount": 60000,
       "sellerPaid": false,
       "financeCharge": false
      },
      {
       "name": "Credit report",
-      "section": "services",
+      "section": "800",
       "amount": 6500,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Settlement or closing",
-      "section": "title",
+      "section": "1100",
       "amount": 45000,
       "sellerPaid": false,
       "financeCharge": true
      },
      {
       "name": "Lender's title",
-      "section": "title",
+      "section": "1100",
       "amount": 110000,
       "sellerPaid": false,
       "financeCharge": false
      },
      {
       "name": "Owner's title",
-      "section": "title",
+      "section": "1100",
       "amount": 30000,
       "sellerPaid": true,
       "financeCharge": false
      },
      {
       "name": "Recording",
-      "section": "government",
+      "section": "1200",
       "amount": 17500,
       "sellerPaid": false,
       "financeCharge": false
      },
      {
       "name": "State tax/stamps",
-      "section": "government",
+      "section": "1200",
       "amount": 150000,
       "sellerPaid": false,
       "financeCharge": false

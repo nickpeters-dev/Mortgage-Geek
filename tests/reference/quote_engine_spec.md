@@ -1,4 +1,4 @@
-# Quote Engine spec (engine version 1.0.0)
+# Quote Engine spec (engine version 1.1.0)
 
 The rules the Geek Log quote engine implements. The JS engine
 (src/components/geeklog/quotes/quoteEngine.js) and the independent Python
@@ -37,7 +37,7 @@ this file. Neither is derived from the other.
 | insuranceMonthly, taxMonthly, hoaMonthly | cents | |
 | insurancePrepaidMonths, insuranceReserveMonths, taxPrepaidMonths, taxReserveMonths | int | |
 | aggregateAdjustment | cents, may be negative | |
-| fees | list of { name, section, amount (cents), sellerPaid (bool), financeCharge (bool) } | |
+| fees | list of { name, section, line, amount (cents), sellerPaid (bool), financeCharge (bool) } | section and line are labels (worksheet series 800, 1100, 1200, 1300 and a line number); every fee counts in the closing costs subtotal whatever its section |
 | sellerCredit, lenderCredit, earnestMoney | cents | |
 | customCredits | list of { name, amount (cents) } | |
 
@@ -106,3 +106,23 @@ miByMonth (list of n), monthlyMi, miMonths, monthlyPayment, perDiem,
 prepaidInterest, insurancePrepaid, insuranceReserve, taxPrepaid, taxReserve,
 aggregateAdjustment, prepaidsSubtotal, closingCostsSubtotal, lines A through N
 (cents), cashToClose, prepaidFinanceCharges, amountFinanced, apr.
+
+## Changes in 1.1.0 (2026-12-27, owner decisions)
+
+No calculation above changed; every figure for every scenario is the same as
+in 1.0.0. What changed:
+
+- Fee sections are the owner's worksheet series (800, 1100, 1200, 1300) and
+  each fee may carry a line number. Fees saved with 1.0.0 section names are
+  read as: lender and services 800, title 1100, government 1200, other 1300.
+- Interested party contribution (seller credit, line L) over the program
+  limit is a blocking error for FHA, USDA and Conventional, and a warning for
+  VA. Limits: FHA and USDA 6% of price; Conventional 3% when baseLoan / price
+  is over 0.90, 6% when over 0.75, otherwise 9%; VA closingCostsSubtotal plus
+  4% of price. Each percent of price is floored to the cent.
+- Blocking errors for eligibility, as the Cash to Close tool: down payment
+  below 3% (Conventional) or 3.5% (FHA), and USDA on any term but 30 years.
+- Defaults for a new quote (fees, insurance, taxes, interest days, tax
+  reserve months) come from the Cash to Close rules in src/data/closingCosts.js.
+  They are inputs, not engine rules, so the reference does not model them;
+  tests/quoteDefaults.test.mjs checks them against the Cash to Close page.

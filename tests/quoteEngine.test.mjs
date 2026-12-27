@@ -93,14 +93,68 @@ test("seller-paid fees never reduce cash to close a second time", () => {
   assert.equal(computeQuote(i, {}, ctx).results.cashToClose, computeQuote(flipped, {}, ctx).results.cashToClose);
 });
 
-test("warnings: seller credit under seller-paid fees, over the limit, over costs", () => {
+test("warnings: seller credit under seller-paid fees, over the costs it can pay", () => {
   const i = byId.fixture1_fha;
   const low = computeQuote({ ...i, sellerCredit: 100000 }, {}, ctx).checks;
   assert.ok(low.warnings.some((w) => w.includes("less than the fees marked seller-paid")));
   assert.equal(low.canSave, true, "warnings do not block");
-  const high = computeQuote({ ...i, sellerCredit: 3000000 }, {}, ctx).checks;
-  assert.ok(high.warnings.some((w) => w.includes("limit")));
-  assert.ok(high.warnings.some((w) => w.includes("more than the costs")));
+  // VA (no IPC block) with a credit far above the costs: the cost warning only.
+  const va = computeQuote({ ...byId.va_financed_fee, sellerCredit: 5000000 }, {}, ctx).checks;
+  assert.ok(va.warnings.some((w) => w.includes("more than the costs")));
+});
+
+// IPC limits, from the Seller Concessions deep dive (SellerConcessionsGrid.jsx):
+// FHA and USDA 6% of the price; Conventional 3% over 90% LTV, 6% over 75% to
+// 90%, 9% at 75% or less; VA 4% plus normal closing costs. Over the limit
+// blocks Save and Print (owner, 2026-12-27), except VA, which warns.
+test("IPC: over the limit blocks FHA, USDA and Conventional; at the limit is fine", () => {
+  const i = byId.fixture1_fha; // price $415,000: 6% = $24,900
+  const at = computeQuote({ ...i, sellerCredit: 2490000 }, {}, ctx);
+  assert.equal(at.limits.ipc.limit, 2490000);
+  assert.equal(at.limits.ipc.pct, 6);
+  assert.ok(!at.checks.errors.some((e) => e.includes("IPC")));
+  const over = computeQuote({ ...i, sellerCredit: 2490001 }, {}, ctx);
+  assert.ok(over.checks.errors.some((e) => e.includes("IPC limit of $24,900.00")));
+  assert.equal(over.checks.canSave, false);
+  assert.equal(over.limits.ipc.over, true);
+
+  const usda = computeQuote({ ...byId.usda, sellerCredit: Math.floor(byId.usda.salesPrice * 0.06) + 1 }, {}, ctx).checks;
+  assert.equal(usda.canSave, false);
+
+  // Conventional on a $400,000 price: limits $12,000 / $24,000 / $36,000.
+  const conv = (downPaymentPct, sellerCredit) => computeQuote({ ...byId.conventional_mi_points, salesPrice: 40000000, downPaymentPct, sellerCredit }, {}, ctx);
+  assert.equal(conv(5, 0).limits.ipc.limit, 1200000);
+  assert.equal(conv(15, 0).limits.ipc.limit, 2400000);
+  assert.equal(conv(30, 0).limits.ipc.limit, 3600000);
+  assert.equal(conv(5, 1200001).checks.canSave, false);
+  assert.equal(conv(30, 3600000).checks.errors.some((e) => e.includes("IPC")), false);
+});
+
+test("IPC: VA over its estimated limit warns but does not block", () => {
+  const v = byId.va_financed_fee;
+  const r = computeQuote({ ...v, sellerCredit: 0 }, {}, ctx);
+  const limit = r.results.closingCostsSubtotal + Math.floor(v.salesPrice * 0.04);
+  assert.equal(r.limits.ipc.limit, limit);
+  const over = computeQuote({ ...v, sellerCredit: limit + 1 }, {}, ctx).checks;
+  assert.ok(over.warnings.some((w) => w.includes("IPC limit")));
+  assert.ok(!over.errors.some((e) => e.includes("IPC")));
+});
+
+// Cash to Close eligibility rules (CashToClosePage.jsx): minimum down
+// Conventional 3%, FHA 3.5%, VA and USDA 0%; USDA is 30-year only.
+test("eligibility: minimum down payment and USDA term block saving", () => {
+  assert.ok(computeQuote({ ...byId.fixture1_fha, downPaymentPct: 3 }, {}, ctx).checks.errors.some((e) => e.includes("at least 3.5% down")));
+  assert.ok(computeQuote({ ...byId.conventional_mi_points, downPaymentPct: 2 }, {}, ctx).checks.errors.some((e) => e.includes("at least 3% down")));
+  assert.ok(computeQuote({ ...byId.usda, termYears: 15 }, {}, ctx).checks.errors.some((e) => e.includes("30-year only")));
+  assert.equal(computeQuote(byId.fixture1_fha, {}, ctx).checks.canSave, true);
+});
+
+test("fees saved under engine 1.0.0 (named sections) total the same", () => {
+  const legacy = { ...byId.fixture1_fha, fees: byId.fixture1_fha.fees.map(({ line, ...f }) => ({ ...f, section: { "800": "lender", "1100": "title", "1200": "government", "1300": "other" }[f.section] })) };
+  const a = computeQuote(byId.fixture1_fha, {}, ctx).results;
+  const b = computeQuote(legacy, {}, ctx).results;
+  assert.deepEqual(b.sectionSubtotals, a.sectionSubtotals);
+  assert.equal(b.cashToClose, a.cashToClose);
 });
 
 test("quote config agrees with the site's program data (mortgageMath.js)", () => {

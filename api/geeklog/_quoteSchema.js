@@ -27,13 +27,18 @@ export const S = {
 };
 
 const PROGRAMS = ["Conventional", "FHA", "VA", "USDA"];
-const SECTIONS = ["lender", "services", "title", "government", "other"];
+// Worksheet series (engine 1.1.0) plus the named sections engine 1.0.0 saved.
+const SECTIONS = ["800", "1100", "1200", "1300", "lender", "services", "title", "government", "other"];
+const AUTO_FEES = ["lendersTitle", "ownersTitle", "stateTaxes"];
 const LABEL = S.str(60);
 const ID = S.str(40, /^[A-Za-z0-9_-]+$/);
 const cents = () => S.int(0);
 const months = () => S.int(0, 36);
 
-const FEE = S.obj({ id: ID, name: LABEL, section: S.oneOf(SECTIONS), amount: cents(), sellerPaid: S.bool(), financeCharge: S.bool() }, ["name", "section", "amount"]);
+const FEE = S.obj({
+  id: ID, name: LABEL, section: S.oneOf(SECTIONS), line: S.str(4, /^\d{3,4}$/), auto: S.oneOf(AUTO_FEES),
+  amount: cents(), sellerPaid: S.bool(), financeCharge: S.bool(),
+}, ["name", "section", "amount"]);
 const CREDIT = S.obj({ id: ID, name: LABEL, amount: cents() }, ["name", "amount"]);
 
 // Inputs a template keeps: program setup, down payment %, fees, escrow months, credits.
