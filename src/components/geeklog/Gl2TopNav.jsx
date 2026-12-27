@@ -20,6 +20,9 @@ const TABS = [
   { id: "prospecting", label: "Prospects" },
   { id: "stats", label: "Stats" },
   { id: "followups", label: "Pipeline" },
+  // Desktop only: the quote engine is built for a wide screen and desktop
+  // Chrome printing. The mobile TabBar does not list it.
+  { id: "quotes", label: "Quotes" },
 ];
 
 function followUpsDue() {
