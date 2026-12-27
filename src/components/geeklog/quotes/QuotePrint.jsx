@@ -4,7 +4,9 @@
 // background, US Letter, with selectable text.
 //
 // Layout is our own. It deliberately does not follow the Loan Estimate or
-// Closing Disclosure layout, headings or table structure.
+// Closing Disclosure layout, headings or table structure. Fee line numbers
+// (800 to 1300 series) follow the owner's loan worksheet, so a fee can be
+// found by number when going over the quote with a customer.
 //
 // Data: the saved record's stored inputs and results (a reprint never
 // recalculates), plus the customer name and street, which exist only in the
@@ -19,7 +21,8 @@ import { createPortal } from "react-dom";
 import { P, F } from "../../../theme";
 import { EHLLogo } from "../../EHLLogo";
 import { COMPANY } from "./companyConfig";
-import { FEE_SECTIONS, upfrontLabel, monthlyMiLabel } from "./quoteConfig";
+import { FEE_SECTIONS, PREPAID_LINES, normalizeSection, upfrontLabel, upfrontLine, monthlyMiLabel } from "./quoteConfig";
+import { DEFAULT_COUNTY } from "./quoteDefaults";
 import { money, pct, longDate, termLabel } from "./quoteFormat";
 
 const DISCLOSURE_1 = "YOUR ACTUAL RATE, PAYMENT, AND COSTS COULD BE HIGHER. GET AN OFFICIAL LOAN ESTIMATE BEFORE CHOOSING A LOAN.";
@@ -27,7 +30,7 @@ const DISCLOSURE_2 = "This is not a Loan Estimate. All figures are estimates, an
 
 const LINE_LABELS = {
   A: "Sales price", B: "Improvements and repairs", C: "Land", D: "Refinance payoff", E: "Debts paid off",
-  F: "Closing costs, prepaids and escrow, upfront fee (see page 2)", G: "Discount points", H: "Total due",
+  F: "Closing costs, prepaids and escrow, upfront fee (see page 2)", G: "Discount points (line 802)", H: "Total due",
   I: "Total loan amount", J: "Other new loans", K: "Total loans", L: "Seller credit", M: "Other credits", N: "Total credits",
 };
 
@@ -49,7 +52,7 @@ const cell = { padding: "2.5pt 0", fontSize: "9.5pt", verticalAlign: "top" };
 const num = { ...cell, textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" };
 const h2 = { fontSize: "11pt", fontWeight: 800, margin: "0 0 4pt", color: P.navy, borderBottom: `1.5pt solid ${P.gold}`, paddingBottom: "2pt" };
 
-function MoneyTable({ rows, totalLabel, total, totalNote }) {
+function MoneyTable({ rows, totalLabel, total, totalNote, numbered = false }) {
   return (
     <table className="mgq-keep" style={{ width: "100%" }}>
       <tbody>
@@ -57,6 +60,7 @@ function MoneyTable({ rows, totalLabel, total, totalNote }) {
           <tr key={r.key || r.label}>
             <td style={{ ...cell, paddingRight: "8pt" }}>
               {r.letter && <span style={{ display: "inline-block", width: "13pt", fontWeight: 700, color: P.textLight }}>{r.letter}</span>}
+              {numbered && <span style={{ display: "inline-block", width: "26pt", fontWeight: 700, color: P.textLight, fontVariantNumeric: "tabular-nums" }}>{r.line || ""}</span>}
               {r.label}
               {r.note && <span style={{ color: P.textLight, fontSize: "8.5pt" }}> {r.note}</span>}
             </td>
@@ -100,15 +104,20 @@ export function QuotePrint({ record, customer }) {
     .map((k) => ({ key: k, letter: k, label: LINE_LABELS[k], value: r.lines[k], strong: ["H", "K", "N"].includes(k),
       note: k === "I" && r.upfrontMiFinanced > 0 ? `(base loan ${money(r.baseLoan)} plus ${money(r.upfrontMiFinanced)} of financed ${up || "fee"})` : null }));
 
-  const fees = (inp.fees || []).filter((f) => f.amount > 0);
+  // Fees in worksheet order. Quotes saved before line numbers have none.
+  const byLine = (a, b) => (Number(a.line) || 9999) - (Number(b.line) || 9999);
+  const fees = (inp.fees || []).filter((f) => f.amount > 0).map((f) => ({ ...f, section: normalizeSection(f.section) })).sort(byLine);
+  const L = PREPAID_LINES;
   const prepaidRows = [
-    { label: `Prepaid interest (${r.interestDays} days at ${money(r.perDiem)} per day)`, value: r.prepaidInterest },
-    { label: `Homeowners insurance premium (${inp.insurancePrepaidMonths} months)`, value: r.insurancePrepaid },
-    { label: `Property taxes prepaid (${inp.taxPrepaidMonths} months)`, value: r.taxPrepaid },
-    { label: `Homeowners insurance reserve (${inp.insuranceReserveMonths} months)`, value: r.insuranceReserve },
-    { label: `Property tax reserve (${inp.taxReserveMonths} months)`, value: r.taxReserve },
-    { label: "Escrow aggregate adjustment", value: r.aggregateAdjustment },
+    { line: L.perDiem, label: `Prepaid interest (${r.interestDays} days at ${money(r.perDiem)} per day)`, value: r.prepaidInterest },
+    { line: L.insurancePrepaid, label: `Homeowners insurance premium (${inp.insurancePrepaidMonths} months)`, value: r.insurancePrepaid },
+    { line: L.taxPrepaid, label: `Property taxes prepaid (${inp.taxPrepaidMonths} months)`, value: r.taxPrepaid },
+    { line: L.insuranceReserve, label: `Homeowners insurance reserve (${inp.insuranceReserveMonths} months)`, value: r.insuranceReserve },
+    { line: L.taxReserve, label: `Property tax reserve (${inp.taxReserveMonths} months)`, value: r.taxReserve },
+    { line: L.aggregateAdjustment, label: "Escrow aggregate adjustment", value: r.aggregateAdjustment },
   ].filter((x) => x.value !== 0);
+  const countyLine = !loc.county || loc.county === DEFAULT_COUNTY ? null
+    : /County|\//.test(loc.county) ? loc.county : `${loc.county} County`;
 
   const page1 = (
     <div>
@@ -136,7 +145,7 @@ export function QuotePrint({ record, customer }) {
           <div style={{ fontWeight: 700, marginTop: "4pt" }}>Property</div>
           {customer?.street && <div>{customer.street}</div>}
           {cityLine && <div>{cityLine}</div>}
-          {loc.county && <div>{loc.county} County</div>}
+          {countyLine && <div>{countyLine}</div>}
         </div>
         <div>
           <div style={h2}>Your loan officer</div>
@@ -204,12 +213,12 @@ export function QuotePrint({ record, customer }) {
       <div className="mgq-keep" style={{ marginBottom: "10pt" }}>
         <div style={h2}>1. Closing costs</div>
         {FEE_SECTIONS.map((s) => {
-          const rows = fees.filter((f) => (f.section || "other") === s.id);
+          const rows = fees.filter((f) => f.section === s.id);
           if (!rows.length) return null;
           return (
             <div key={s.id} className="mgq-keep" style={{ marginBottom: "4pt" }}>
               <div style={{ fontSize: "9pt", fontWeight: 700, color: P.textLight, marginTop: "3pt" }}>{s.label}</div>
-              <MoneyTable rows={rows.map((f, i) => ({ key: f.id || `${s.id}${i}`, label: f.name, value: f.amount, note: f.sellerPaid ? "(seller-paid)" : null }))} />
+              <MoneyTable numbered rows={rows.map((f, i) => ({ key: f.id || `${s.id}${i}`, line: f.line, label: f.name, value: f.amount, note: f.sellerPaid ? "(seller-paid)" : null }))} />
             </div>
           );
         })}
@@ -218,15 +227,17 @@ export function QuotePrint({ record, customer }) {
 
       <div className="mgq-keep" style={{ marginBottom: "10pt" }}>
         <div style={h2}>2. Prepaids and escrow</div>
-        <MoneyTable rows={prepaidRows} totalLabel="Prepaids and escrow subtotal" total={r.prepaidsSubtotal} />
+        <div style={{ fontSize: "9pt", fontWeight: 700, color: P.textLight, marginTop: "3pt" }}>900. Items paid in advance; 1000. Escrow reserves</div>
+        <MoneyTable numbered rows={prepaidRows} totalLabel="Prepaids and escrow subtotal" total={r.prepaidsSubtotal} />
       </div>
 
       {r.upfrontMi > 0 && (
         <div className="mgq-keep" style={{ marginBottom: "10pt" }}>
           <div style={h2}>3. {up}</div>
           <MoneyTable
+            numbered
             rows={[
-              { label: `${up} (${r.upfrontPct}% of the base loan)`, value: r.upfrontMi },
+              { line: upfrontLine(program), label: `${up} (${r.upfrontPct}% of the base loan)`, value: r.upfrontMi },
               ...(r.upfrontMiFinanced > 0 ? [{ label: "Financed into the loan amount", value: r.upfrontMiFinanced, note: "(included in line I)" }] : []),
               ...(r.upfrontMiFinanced > 0 && r.upfrontMiCash > 0 ? [{ label: "Paid at closing", value: r.upfrontMiCash }] : []),
             ]}

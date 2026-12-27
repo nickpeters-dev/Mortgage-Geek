@@ -8,17 +8,27 @@
 //
 // Customer name and street address are held in their own state here, never in
 // the draft, and are handed to the parent only in memory for printing.
+//
+// Cash to Close defaults (quoteDefaults.js): the summary and the save both use
+// applyAutoDefaults(draft), so a value marked auto (fees on a formula,
+// insurance, taxes, interest days, tax reserve months) follows the price,
+// state, county and closing date until it is typed over. "Use calculated"
+// puts it back on auto.
 
 import { useState, useMemo, useEffect } from "react";
 import { T, FF } from "../gl2Tokens";
 import { computeQuote } from "./quoteEngine";
-import { QUOTE_PROGRAMS, FEE_SECTIONS, vaFundingFeePct } from "./quoteConfig";
+import { QUOTE_PROGRAMS, FEE_SECTIONS, MIN_DOWN_PCT, USDA_TERM_YEARS, vaFundingFeePct } from "./quoteConfig";
+import { applyAutoDefaults, autoFeeAmount, countiesFor, countyFor, canWaiveEscrows, DEFAULT_COUNTY } from "./quoteDefaults";
+import { ALL_STATES_LIST } from "../../../data/taxRates";
+import { moneyWhole, money } from "./quoteFormat";
 import { buildQuotePayload, buildTemplatePayload, newRowId, defaultFhaMip } from "./quoteRecord";
 import { createQuote, createTemplate, updateTemplate } from "../../../utils/geeklogApi";
 import { QuoteSummary } from "./QuoteSummary";
 import { TextField, DateField, SelectField, MoneyField, MoneyCell, NumberField, CheckField, Btn, Section, grid, hintStyle, fieldStyle } from "./QuoteFields";
 
 const NO_NAMES = "Do not enter customer names.";
+const AUTO_LABELS = { insuranceMonthly: "insurance per month", taxMonthly: "taxes per month", interestDays: "days of interest", taxReserveMonths: "tax reserve months" };
 const TERMS = [30, 25, 20, 15, 10].map((y) => ({ value: String(y), label: `${y} years` }));
 
 export function QuoteEditor({ initialDraft, mode = "quote", template = null, keepFactors = false, heading, onCancel, onSavedQuote, onSavedTemplate }) {
@@ -41,7 +51,23 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
     return { ...d, overrides: o };
   });
 
-  const calc = useMemo(() => computeQuote(draft.inputs, draft.overrides, { quoteDate: draft.quoteDate }), [draft]);
+  // What the summary shows and the save stores: the draft with auto values filled in.
+  const eff = useMemo(() => applyAutoDefaults(draft), [draft]);
+  const calc = useMemo(() => computeQuote(eff.inputs, eff.overrides, { quoteDate: eff.quoteDate }), [eff]);
+  const auto = draft.auto || {};
+  const effIn = eff.inputs;
+  // Typing over an auto value keeps the typed value.
+  const setAutoInput = (k, v) => setDraft((d) => ({ ...d, auto: { ...d.auto, [k]: false }, inputs: { ...d.inputs, [k]: v } }));
+  const resetAuto = (k) => setDraft((d) => ({ ...d, auto: { ...d.auto, [k]: true } }));
+  const autoHint = (k, label) => (auto[k]
+    ? label
+    : <button type="button" onClick={() => resetAuto(k)} aria-label={`Use calculated ${AUTO_LABELS[k]}`} style={linkBtn}>Use calculated</button>);
+  const setState = (v) => setDraft((d) => {
+    const list = countiesFor(v);
+    return { ...d, location: { ...d.location, state: v, county: list ? (list.includes(DEFAULT_COUNTY) ? DEFAULT_COUNTY : list[0]) : "" } };
+  });
+  const pickProgram = (p) => setDraft((d) => ({ ...d, inputs: { ...d.inputs, program: p, ...(p === "USDA" ? { termYears: USDA_TERM_YEARS } : {}) } }));
+  const counties = countiesFor(draft.location.state);
 
   // Keep the FHA annual MIP factor on the HUD table until it is typed over.
   const mipDefault = inp.program === "FHA" ? defaultFhaMip(inp, calc.results.baseLoan) : null;
@@ -52,7 +78,23 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
 
   // Fees and credits.
   const setFee = (id, k, v) => setInput("fees", inp.fees.map((f) => (f.id === id ? { ...f, [k]: v } : f)));
-  const addFee = (section) => setInput("fees", [...inp.fees, { id: newRowId("f"), name: "", section, amount: 0, sellerPaid: false, financeCharge: false }]);
+  const setFeeAmount = (f, v) => setDraft((d) => ({
+    ...d,
+    feeTyped: f.auto ? { ...d.feeTyped, [f.id]: true } : d.feeTyped,
+    inputs: { ...d.inputs, fees: d.inputs.fees.map((x) => (x.id === f.id ? { ...x, amount: v } : x)) },
+  }));
+  const resetFee = (f) => setDraft((d) => ({ ...d, feeTyped: { ...d.feeTyped, [f.id]: false } }));
+  // A line number in another series moves the fee to that series.
+  const setFeeLine = (f, v) => {
+    const line = v.replace(/\D/g, "").slice(0, 4);
+    const n = Number(line);
+    const sec = FEE_SECTIONS.find((s) => n >= s.first && n <= s.last);
+    setInput("fees", inp.fees.map((x) => (x.id === f.id ? { ...x, line, section: sec ? sec.id : x.section } : x)));
+  };
+  const addFee = (section) => {
+    const s = FEE_SECTIONS.find((x) => x.id === section);
+    setInput("fees", [...inp.fees, { id: newRowId("f"), line: String(s.first), name: "", section, amount: 0, sellerPaid: false, financeCharge: false }]);
+  };
   const removeFee = (id) => setInput("fees", inp.fees.filter((f) => f.id !== id));
   const setCredit = (id, k, v) => setInput("customCredits", inp.customCredits.map((c) => (c.id === id ? { ...c, [k]: v } : c)));
   const addCredit = () => setInput("customCredits", [...inp.customCredits, { id: newRowId("c"), name: "", amount: 0 }]);
@@ -67,11 +109,11 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
     setError("");
     try {
       if (isTemplate) {
-        const payload = buildTemplatePayload(templateName, draft);
+        const payload = buildTemplatePayload(templateName, eff);
         const rec = template ? await updateTemplate(template.id, payload) : await createTemplate(payload);
         onSavedTemplate(rec);
       } else {
-        const rec = await createQuote(buildQuotePayload(draft, calc.results));
+        const rec = await createQuote(buildQuotePayload(eff, calc.results));
         onSavedQuote(rec, customer);
       }
     } catch (e) {
@@ -103,11 +145,14 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
 
       <Section title={isTemplate ? "Location" : "Property and dates"}>
         <div style={grid(4)}>
+          <SelectField label="Estimated closing state" value={draft.location.state} onChange={setState} options={ALL_STATES_LIST.map(([code, name]) => ({ value: code, label: name }))} />
+          {counties
+            ? <SelectField label="County" value={countyFor(draft.location)} onChange={(v) => setLoc("county", v)} options={counties.map((c) => ({ value: c, label: c }))} />
+            : <TextField label="County" value={draft.location.county} onChange={(v) => setLoc("county", v)} />}
           {!isTemplate && <TextField label="City" value={draft.location.city} onChange={(v) => setLoc("city", v)} />}
-          <TextField label="State" value={draft.location.state} maxLength={2} onChange={(v) => setLoc("state", v.toUpperCase().replace(/[^A-Z]/g, ""))} />
           {!isTemplate && <TextField label="ZIP" value={draft.location.zip} maxLength={5} onChange={(v) => setLoc("zip", v.replace(/\D/g, ""))} />}
-          <TextField label="County" value={draft.location.county} onChange={(v) => setLoc("county", v)} />
         </div>
+        <div style={hintStyle}>State and county set the property tax rate, the tax reserve months, title insurance and state taxes, as in the Cash to Close tool.</div>
         {!isTemplate && (
           <div style={{ ...grid(3), marginTop: 10 }}>
             <DateField label="Quote date" value={draft.quoteDate} onChange={(v) => setTop("quoteDate", v)} />
@@ -118,13 +163,17 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
       </Section>
 
       <Section title="Loan">
+        <div role="group" aria-label="Loan program" style={{ display: "flex", gap: 6, marginBottom: 12 }}>
+          {QUOTE_PROGRAMS.map((p) => (
+            <button key={p} type="button" aria-pressed={inp.program === p} onClick={() => pickProgram(p)} style={programBtn(inp.program === p)}>{p}</button>
+          ))}
+        </div>
         <div style={grid(4)}>
-          <SelectField label="Program" value={inp.program} onChange={(v) => setInput("program", v)} options={QUOTE_PROGRAMS.map((p) => ({ value: p, label: p }))} />
-          <SelectField label="Term" value={String(inp.termYears)} onChange={(v) => setInput("termYears", Number(v))} options={TERMS} />
+          <SelectField label="Term" value={String(inp.termYears)} onChange={(v) => setInput("termYears", Number(v))} options={inp.program === "USDA" ? TERMS.filter((t) => t.value === String(USDA_TERM_YEARS)) : TERMS} />
           {!isTemplate && <NumberField label="Rate (%)" value={inp.ratePct} max={25} onChange={(v) => setInput("ratePct", v)} />}
           {!isTemplate && <NumberField label="Discount points (%)" value={inp.pointsPct} min={-10} max={10} onChange={(v) => setInput("pointsPct", v)} />}
           {!isTemplate && <MoneyField label="Sales price" cents={inp.salesPrice} onChange={(v) => setInput("salesPrice", v)} />}
-          <NumberField label="Down payment (%)" value={inp.downPaymentPct} max={100} onChange={(v) => setInput("downPaymentPct", v)} />
+          <NumberField label="Down payment (%)" value={inp.downPaymentPct} max={100} onChange={(v) => setInput("downPaymentPct", v)} hint={`${inp.program} minimum ${MIN_DOWN_PCT[inp.program]}%`} />
           {inp.program === "FHA" && <NumberField label="Annual MIP (%)" value={inp.fhaAnnualMipPct} max={5} onChange={(v) => { setMipTouched(true); setInput("fhaAnnualMipPct", v); }} hint={mipTouched && mipDefault !== null && mipDefault !== inp.fhaAnnualMipPct ? `HUD table: ${mipDefault}%` : "From the HUD table"} />}
           {inp.program === "Conventional" && <NumberField label="MI factor (annual %)" value={inp.convMiFactorPct} max={5} onChange={(v) => setInput("convMiFactorPct", v)} hint="From the MI quote" />}
           {inp.program === "VA" && <SelectField label="VA use" value={inp.vaUse} onChange={(v) => setInput("vaUse", v)} options={[{ value: "first", label: "First use" }, { value: "subsequent", label: "Later use" }]} />}
@@ -150,24 +199,29 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
       <Section title={isTemplate ? "Escrow months" : "Monthly costs, prepaids and escrow"}>
         {!isTemplate && (
           <div style={{ ...grid(4), marginBottom: 10 }}>
-            <MoneyField label="Insurance per month" cents={inp.insuranceMonthly} onChange={(v) => setInput("insuranceMonthly", v)} />
-            <MoneyField label="Taxes per month" cents={inp.taxMonthly} onChange={(v) => setInput("taxMonthly", v)} />
+            <MoneyField label="Insurance per month" cents={effIn.insuranceMonthly} onChange={(v) => setAutoInput("insuranceMonthly", v)} hint={autoHint("insuranceMonthly", "0.35% of price a year")} />
+            <MoneyField label="Taxes per month" cents={effIn.taxMonthly} onChange={(v) => setAutoInput("taxMonthly", v)} hint={autoHint("taxMonthly", "County tax rate")} />
             <MoneyField label="HOA per month" cents={inp.hoaMonthly} onChange={(v) => setInput("hoaMonthly", v)} />
-            <NumberField label="Days of interest" value={inp.interestDays} integer max={366} onChange={(v) => setInput("interestDays", v)} />
+            <NumberField label="Days of interest" value={effIn.interestDays} integer max={366} onChange={(v) => setAutoInput("interestDays", v)} hint={autoHint("interestDays", "Closing day to month end")} />
           </div>
         )}
         <div style={grid(4)}>
           <NumberField label="Insurance premium (months)" value={inp.insurancePrepaidMonths} integer max={36} onChange={(v) => setInput("insurancePrepaidMonths", v)} />
-          <NumberField label="Insurance reserve (months)" value={inp.insuranceReserveMonths} integer max={36} onChange={(v) => setInput("insuranceReserveMonths", v)} />
+          <NumberField label="Insurance reserve (months)" value={effIn.insuranceReserveMonths} integer max={36} onChange={(v) => setInput("insuranceReserveMonths", v)} />
           <NumberField label="Taxes prepaid (months)" value={inp.taxPrepaidMonths} integer max={36} onChange={(v) => setInput("taxPrepaidMonths", v)} />
-          <NumberField label="Tax reserve (months)" value={inp.taxReserveMonths} integer max={36} onChange={(v) => setInput("taxReserveMonths", v)} />
+          <NumberField label="Tax reserve (months)" value={effIn.taxReserveMonths} integer max={36} onChange={(v) => setAutoInput("taxReserveMonths", v)} hint={autoHint("taxReserveMonths", "State schedule, closing month")} />
           {!isTemplate && <MoneyField label="Aggregate adjustment" cents={inp.aggregateAdjustment} allowNegative onChange={(v) => setInput("aggregateAdjustment", v)} />}
         </div>
+        {canWaiveEscrows(inp) && (
+          <div style={{ marginTop: 10 }}>
+            <CheckField label="Waive escrows (Conventional, 20% or more down)" checked={!!draft.waiveEscrows} onChange={(v) => setTop("waiveEscrows", v)} />
+          </div>
+        )}
       </Section>
 
       <Section title="Fees" aside={<span style={{ ...hintStyle, marginTop: 0 }}>{NO_NAMES}</span>}>
         {FEE_SECTIONS.map((s) => {
-          const rows = inp.fees.filter((f) => f.section === s.id);
+          const rows = effIn.fees.filter((f) => f.section === s.id);
           return (
             <div key={s.id} style={{ marginBottom: 12 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
@@ -175,12 +229,13 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
                 <Btn small ariaLabel={`Add fee to ${s.label}`} onClick={() => addFee(s.id)}>Add fee</Btn>
               </div>
               {rows.length > 0 && (
-                <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 130px 120px 82px 92px auto", gap: 6, alignItems: "center" }}>
-                  {["Fee name", "Section", "Amount", "Seller-paid", "Finance charge", ""].map((h) => (
+                <div style={{ display: "grid", gridTemplateColumns: "64px minmax(0,1fr) 150px 82px 92px auto", gap: 6, alignItems: "center" }}>
+                  {["Line", "Fee name", "Amount", "Seller-paid", "Finance charge", ""].map((h) => (
                     <div key={h} aria-hidden="true" style={{ fontFamily: FF.body, fontSize: 11.5, fontWeight: 600, color: T.dim }}>{h}</div>
                   ))}
                   {rows.map((f, i) => (
-                    <FeeRow key={f.id} f={f} n={i + 1} section={s.label} setFee={setFee} removeFee={removeFee} />
+                    <FeeRow key={f.id} f={f} n={i + 1} section={s.label} setFee={setFee} setFeeAmount={setFeeAmount} setFeeLine={setFeeLine} removeFee={removeFee}
+                      typed={!!draft.feeTyped?.[f.id]} formula={inp.fees.find((x) => x.id === f.id)?.auto} onReset={resetFee} calculated={(k) => autoFeeAmount(k, draft)} />
                   ))}
                 </div>
               )}
@@ -190,6 +245,7 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
       </Section>
 
       <Section title="Credits">
+        {!isTemplate && <IpcBox program={inp.program} ipc={calc.limits.ipc} sellerCredit={inp.sellerCredit} />}
         <div style={grid(3)}>
           <MoneyField label="L. Seller credit (one total)" cents={inp.sellerCredit} onChange={(v) => setInput("sellerCredit", v)} />
           <MoneyField label="Lender credit" cents={inp.lenderCredit} onChange={(v) => setInput("lenderCredit", v)} />
@@ -235,18 +291,51 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
   );
 }
 
-function FeeRow({ f, n, section, setFee, removeFee }) {
+function FeeRow({ f, n, section, setFee, setFeeAmount, setFeeLine, removeFee, typed, formula, onReset, calculated }) {
   const tag = `${section}, row ${n}`;
   return (
     <>
+      <input aria-label={`Line number, ${tag}`} type="text" inputMode="numeric" autoComplete="off" maxLength={4} value={f.line || ""} onChange={(e) => setFeeLine(f, e.target.value)} style={{ ...fieldStyle, textAlign: "center", padding: "8px 4px" }} />
       <input aria-label={`Fee name, ${tag}`} type="text" autoComplete="off" maxLength={60} value={f.name} placeholder="Fee name" onChange={(e) => setFee(f.id, "name", e.target.value)} style={fieldStyle} />
-      <select aria-label={`Section, ${tag}`} value={f.section} onChange={(e) => setFee(f.id, "section", e.target.value)} style={{ ...fieldStyle, colorScheme: "dark", padding: "8px 6px" }}>
-        {FEE_SECTIONS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-      </select>
-      <MoneyCell ariaLabel={`Amount, ${tag}`} cents={f.amount} onChange={(v) => setFee(f.id, "amount", v)} />
+      <div>
+        <MoneyCell ariaLabel={`Amount, ${tag}`} cents={f.amount} onChange={(v) => setFeeAmount(f, v)} />
+        {formula && (typed
+          ? <button type="button" onClick={() => onReset(f)} aria-label={`Use calculated amount, ${tag}`} style={linkBtn}>Use calculated ({moneyWhole(calculated(formula))})</button>
+          : <div style={{ ...hintStyle, marginTop: 2 }}>Calculated</div>)}
+      </div>
       <input aria-label={`Seller-paid, ${tag}`} type="checkbox" checked={!!f.sellerPaid} onChange={(e) => setFee(f.id, "sellerPaid", e.target.checked)} style={{ width: 16, height: 16, accentColor: T.green, justifySelf: "center" }} />
       <input aria-label={`Finance charge, ${tag}`} type="checkbox" checked={!!f.financeCharge} onChange={(e) => setFee(f.id, "financeCharge", e.target.checked)} style={{ width: 16, height: 16, accentColor: T.green, justifySelf: "center" }} />
       <Btn small kind="danger" onClick={() => removeFee(f.id)}>Remove</Btn>
     </>
   );
+}
+
+// Interested party contribution limit for the program. Editor only: it does
+// not print. Over the limit blocks saving (the engine adds the error), except
+// VA, whose limit is an estimate.
+function IpcBox({ program, ipc, sellerCredit }) {
+  const over = ipc.over;
+  const tone = over ? (ipc.blocks ? T.redLiftHi : T.amber) : T.green;
+  return (
+    <div role="status" aria-label="IPC limit" style={{ border: `1px solid ${over ? (ipc.blocks ? T.redLiftLine : T.amber) : T.greenWashLine}`, background: over ? T.redWash : T.greenWash, borderRadius: 10, padding: "10px 12px", marginBottom: 12, fontFamily: FF.body }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+        <span style={{ fontSize: 13, fontWeight: 700, color: T.cream }}>IPC limit ({program}): {ipc.pct}% {ipc.basis}</span>
+        <span style={{ fontSize: 18, fontWeight: 800, color: T.cream, fontVariantNumeric: "tabular-nums" }}>{money(ipc.limit)}</span>
+      </div>
+      <div style={{ fontSize: 12.5, color: tone, marginTop: 4 }}>
+        {over
+          ? `Seller credit ${money(sellerCredit)} is ${money(sellerCredit - ipc.limit)} over the limit.${ipc.blocks ? " Save and Print are blocked." : " VA limit is an estimate: check normal closing costs."}`
+          : `Seller credit ${money(sellerCredit)}. Room left: ${money(ipc.limit - sellerCredit)}.`}
+      </div>
+    </div>
+  );
+}
+
+const linkBtn = { background: "none", border: "none", padding: 0, marginTop: 3, color: T.green, fontFamily: FF.body, fontSize: 12, textDecoration: "underline", cursor: "pointer", textAlign: "left" };
+
+function programBtn(active) {
+  return {
+    flex: 1, padding: "9px 10px", borderRadius: 8, cursor: "pointer", fontFamily: FF.body, fontSize: 14, fontWeight: 700,
+    border: `1px solid ${active ? T.green : T.line}`, background: active ? T.greenWash : T.bg1, color: active ? T.cream : T.dim,
+  };
 }
