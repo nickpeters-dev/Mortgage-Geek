@@ -151,6 +151,16 @@ async function enterFixture1(page: Page) {
   await f("Earnest money").click(); // blur the last field
 }
 
+
+// Page count and first page size (points) of a Chrome-made PDF.
+function pdfPages(pdf: Buffer): number {
+  return (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length;
+}
+function pdfFirstPageSize(pdf: Buffer): number[] {
+  const m = pdf.toString("latin1").match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/);
+  return m ? [Math.round(Number(m[1])), Math.round(Number(m[2]))] : [];
+}
+
 test("Fixture 1 through the UI, save and print, reopen, duplicate, templates, privacy", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   const { seen, templates } = await mockGeekLog(page);
@@ -222,10 +232,29 @@ test("Fixture 1 through the UI, save and print, reopen, duplicate, templates, pr
   const disclosure1Size = await printRoot.getByText(/^YOUR ACTUAL RATE/).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(disclosure1Size).toBeGreaterThanOrEqual(16); // 12pt = 16px
   await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
-  const pdf = await page.pdf({ format: "Letter", preferCSSPageSize: true, printBackground: true });
+  // One page on Legal, the default paper (the CSS @page size decides).
+  await expect(printRoot).toHaveAttribute("data-paper", "legal");
+  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  expect(pdfPages(pdf), "Legal printout pages").toBe(1);
+  expect(pdfFirstPageSize(pdf), "Legal is 612 x 1008 pt").toEqual([612, 1008]);
   await testInfo.attach("Quote-Q-0001-FHA.pdf", { body: pdf, contentType: "application/pdf" });
   if (process.env.QUOTE_PDF_OUT) (await import("node:fs")).writeFileSync(process.env.QUOTE_PDF_OUT, pdf);
   await page.emulateMedia({ media: "screen" });
+  await expect(page.getByRole("status", { name: "Print fit" })).toContainText("Legal: 1 page");
+
+  // Print on Letter: same quote, Letter paper, the disclosure still at 12pt or more.
+  await page.getByRole("button", { name: "Print on Letter" }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).__prints.length)).toBe(2);
+  await expect(printRoot).toHaveAttribute("data-paper", "letter");
+  await page.emulateMedia({ media: "print" });
+  const letterPdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  expect(pdfFirstPageSize(letterPdf), "Letter is 612 x 792 pt").toEqual([612, 792]);
+  const letterPages = pdfPages(letterPdf);
+  expect(await printRoot.getByText(/^YOUR ACTUAL RATE/).evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+  await testInfo.attach("Quote-Q-0001-FHA-letter.pdf", { body: letterPdf, contentType: "application/pdf" });
+  if (process.env.QUOTE_PDF_OUT) (await import("node:fs")).writeFileSync(process.env.QUOTE_PDF_OUT.replace(/\.pdf$/, "-letter.pdf"), letterPdf);
+  await page.emulateMedia({ media: "screen" });
+  await expect(page.getByRole("status", { name: "Print fit" })).toContainText(`Letter: ${letterPages === 1 ? "1 page" : `${letterPages} pages`}`);
   // Regression: print media must not unmount the quote (width queries flip).
   await expect(page.getByRole("heading", { name: /Quote Q-0001/ })).toBeVisible();
   await expect(page.getByLabel("Customer name", { exact: true })).toHaveValue(NAME);
@@ -314,4 +343,49 @@ test("Fixture 1 through the UI, save and print, reopen, duplicate, templates, pr
     expect(text, where).not.toContain(NAME);
     expect(text, where).not.toContain(STREET);
   }
+});
+
+test("A long quote steps the printout down to smaller type, and the page count shown matches the PDF", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  await mockGeekLog(page);
+  await openQuotes(page);
+  await page.getByRole("button", { name: "New Quote" }).click();
+  await page.getByRole("menuitem", { name: "Start blank" }).click();
+  const f = (label: string) => page.getByLabel(label, { exact: true });
+  await f("Rate (%)").fill("6");
+  await f("Sales price").fill("415000");
+  // The 14 default fees plus 14 more in the 1300 section.
+  for (let i = 1; i <= 14; i++) {
+    const tag = `${SECTION.s1300}, row ${i}`;
+    await page.getByRole("button", { name: `Add fee to ${SECTION.s1300}` }).click();
+    await f(`Line number, ${tag}`).fill(String(1300 + i));
+    await f(`Fee name, ${tag}`).fill(`Extra settlement item ${i}`);
+    await f(`Amount, ${tag}`).fill("100");
+  }
+  await f("Earnest money").click();
+  await page.getByRole("button", { name: "Save and Print" }).click();
+  await expect(page.getByRole("heading", { name: /Quote Q-0001/ })).toBeVisible();
+
+  const status = page.getByRole("status", { name: "Print fit" });
+  await expect(status).toContainText("Legal: 1 page (smaller type)");
+  const printRoot = page.locator(".mgq-print-root");
+  await expect(printRoot).toHaveAttribute("data-paper", "legal");
+  await expect(printRoot).not.toHaveAttribute("data-density", "normal");
+  await page.emulateMedia({ media: "print" });
+  await expect(printRoot.getByText("Extra settlement item 14")).toBeVisible();
+  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  expect(pdfPages(pdf), "Legal printout pages").toBe(1);
+  await testInfo.attach("long-quote-legal.pdf", { body: pdf, contentType: "application/pdf" });
+  if (process.env.QUOTE_PDF_OUT) (await import("node:fs")).writeFileSync(process.env.QUOTE_PDF_OUT.replace(/\.pdf$/, "-long.pdf"), pdf);
+  await page.emulateMedia({ media: "screen" });
+
+  // On Letter it no longer fits on one page: the count shown matches the PDF.
+  await page.getByRole("button", { name: "Print on Letter" }).click();
+  await expect(printRoot).toHaveAttribute("data-paper", "letter");
+  await page.emulateMedia({ media: "print" });
+  const letterPdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  const letterPages = pdfPages(letterPdf);
+  await page.emulateMedia({ media: "screen" });
+  await expect(status).toContainText(`Letter: ${letterPages === 1 ? "1 page" : `${letterPages} pages`}`);
+  if (process.env.QUOTE_PDF_OUT) (await import("node:fs")).writeFileSync(process.env.QUOTE_PDF_OUT.replace(/\.pdf$/, "-long-letter.pdf"), letterPdf);
 });

@@ -1,6 +1,6 @@
 // A saved quote: a fixed record. Shows the stored results (never
-// recalculated), and offers Print, Duplicate as New Quote, Save as Template,
-// and Delete (with an inline confirmation).
+// recalculated), and offers Print (Legal paper), Print on Letter, Duplicate as
+// New Quote, Save as Template, and Delete (with an inline confirmation).
 //
 // Name and street address are blank when a quote is reopened; retype them to
 // print. When the editor has just saved this quote, it hands them over in
@@ -13,6 +13,7 @@ import { QuotePrint } from "./QuotePrint";
 import { TextField, Btn, Section, grid, hintStyle } from "./QuoteFields";
 import { longDate, money, pct } from "./quoteFormat";
 import { printFileName, buildTemplatePayload, draftFromQuote } from "./quoteRecord";
+import { PAPERS, DEFAULT_PAPER } from "./printLayout";
 import { createTemplate } from "../../../utils/geeklogApi";
 
 // Open the print dialog with a suggested file name of quote number and program.
@@ -33,8 +34,13 @@ export function QuoteView({ record, initialCustomer, autoPrint = false, onBack, 
   const [templateName, setTemplateName] = useState(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [paper, setPaper] = useState(DEFAULT_PAPER);
+  const [fit, setFit] = useState(null);
   const printed = useRef(false);
   const opt = record.options[0];
+  // The paper choice is set first; the printout re-renders for it before the
+  // dialog opens (printQuote waits two frames).
+  const printOn = (p) => { setPaper(p); printQuote(record); };
 
   useEffect(() => {
     if (autoPrint && !printed.current) { printed.current = true; printQuote(record); }
@@ -79,12 +85,19 @@ export function QuoteView({ record, initialCustomer, autoPrint = false, onBack, 
           </div>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <Btn kind="primary" onClick={() => printQuote(record)}>Print</Btn>
+          <Btn kind="primary" onClick={() => printOn("legal")} title="Prints on Legal paper">Print</Btn>
+          <Btn onClick={() => printOn("letter")}>Print on Letter</Btn>
           <Btn onClick={() => onDuplicate(record)}>Duplicate as New Quote</Btn>
           <Btn onClick={() => { setTemplateName(""); setMsg(""); }}>Save as Template</Btn>
           <Btn kind="danger" onClick={() => setConfirmDelete(true)}>Delete</Btn>
         </div>
       </div>
+
+      {fit && (
+        <div role="status" aria-label="Print fit" style={{ fontFamily: FF.body, fontSize: 12.5, color: T.dim, margin: "-6px 0 12px", textAlign: "right" }}>
+          {["legal", "letter"].map((p) => `${PAPERS[p].label}: ${fit[p].pages === 1 ? "1 page" : `${fit[p].pages} pages`}${fit[p].density === "normal" ? "" : " (smaller type)"}`).join(". ")}.
+        </div>
+      )}
 
       {confirmDelete && (
         <div role="alert" style={{ display: "flex", alignItems: "center", gap: 10, border: `1px solid ${T.redLiftLine}`, borderRadius: 10, padding: "10px 14px", marginBottom: 12, fontFamily: FF.body, fontSize: 14, color: T.cream }}>
@@ -125,7 +138,7 @@ export function QuoteView({ record, initialCustomer, autoPrint = false, onBack, 
         </aside>
       </div>
 
-      <QuotePrint record={record} customer={customer} />
+      <QuotePrint record={record} customer={customer} paper={paper} onFit={setFit} />
     </div>
   );
 }

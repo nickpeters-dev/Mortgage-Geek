@@ -196,6 +196,8 @@ Any tool must be configured so it does not record these:
 ## Backlog (for reference)
 
 - D-8 PreQual default location.
+- D-11 Cash to Close and PreQual APR: move both onto the quote engine's APR method. On hold
+  until the owner says to start (see the defect log).
 - D-9 Cash to Close APR (raised to a proposal, A1).
 - R-1 fall back to the last good dated rate; R-2 to R-5, R-7.
 - O-1 to O-6 observations.
