@@ -103,12 +103,16 @@ export function buildQuotePayload(draft, results) {
 }
 
 // The template payload: state and county only, program setup, fees, escrow
-// months and credits. No price, rate, points, dates or results.
+// months and credits. No price, rate, points, dates or results. A template
+// keeps the down payment as a percent: a dollar amount typed on a quote is
+// stored as the percent of that quote's price.
 export function buildTemplatePayload(name, draft) {
+  const inputs = cleanInputs(draft.inputs, TEMPLATE_INPUT_KEYS);
+  if (draft.inputs?.downPaymentMode === "amount") inputs.downPaymentPct = Math.round(downPaymentOf(draft.inputs).downPct * 1000) / 1000;
   return {
     name: String(name || "").trim(),
     location: pick(draft.location, ["state", "county"]),
-    inputs: cleanInputs(draft.inputs, TEMPLATE_INPUT_KEYS),
+    inputs,
   };
 }
 
