@@ -60,6 +60,8 @@ export const TEMPLATE_INPUT_FIELDS = {
   lenderCredit: cents(),
   earnestMoney: cents(),
   customCredits: S.arr(CREDIT, 20),
+  buydown: S.oneOf(["none", "2-1", "3-2-1"]),
+  buydownPaidBy: S.oneOf(["seller", "buyer"]),
 };
 
 // Inputs a saved quote keeps: the template's, plus the scenario's amounts,
@@ -79,6 +81,8 @@ export const QUOTE_INPUT_FIELDS = {
   taxMonthly: cents(),
   hoaMonthly: cents(),
   aggregateAdjustment: S.int(),
+  downPaymentMode: S.oneOf(["pct", "amount"]),
+  downPaymentAmount: cents(),
 };
 
 export const OVERRIDE_FIELDS = {
@@ -86,7 +90,7 @@ export const OVERRIDE_FIELDS = {
   monthlyMi: S.int(), perDiem: S.int(), prepaidInterest: S.int(), insurancePrepaid: S.int(),
   insuranceReserve: S.int(), taxPrepaid: S.int(), taxReserve: S.int(), closingCostsSubtotal: S.int(),
   prepaidsSubtotal: S.int(), F: S.int(), G: S.int(), H: S.int(), K: S.int(), N: S.int(),
-  cashToClose: S.int(), monthlyPayment: S.int(), apr: S.num(0, 50),
+  cashToClose: S.int(), monthlyPayment: S.int(), apr: S.num(0, 50), buydownCost: S.int(),
 };
 
 const LINE_FIELDS = Object.fromEntries("ABCDEFGHIJKLMN".split("").map((k) => [k, S.int()]));
@@ -102,6 +106,8 @@ export const RESULT_FIELDS = {
   sectionSubtotals: S.obj(Object.fromEntries(SECTIONS.map((s) => [s, S.int()]))),
   sellerPaidFees: S.int(), lines: S.obj(LINE_FIELDS), cashToClose: S.int(),
   prepaidFinanceCharges: S.int(), amountFinanced: S.int(), apr: S.num(0, 50),
+  buydownCost: S.int(), buydownLine: S.str(4, /^\d{4}$/), buydownSellerCredit: S.int(),
+  buydownSchedule: S.arr(S.obj({ year: S.int(1, 10), ratePct: S.num(0, 25), pi: S.int(), monthlyPayment: S.int() }, ["year", "ratePct", "pi", "monthlyPayment"]), 4),
 };
 
 const STATE = S.str(2, /^([A-Z]{2})?$/);

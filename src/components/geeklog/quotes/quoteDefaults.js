@@ -15,7 +15,7 @@ import {
   taxReserveMonthsFor, calcLendersTitle, calcOwnersTitle, transferTaxesFor,
 } from "../../../data/closingCosts.js";
 import { CASH_STATE_METROS } from "../../../data/taxRates.js";
-import { roundCents, floorDollar } from "./quoteMath.js";
+import { roundCents, floorDollar, downPaymentOf } from "./quoteMath.js";
 
 export const DEFAULT_STATE = "TN";
 export const DEFAULT_COUNTY = "All other counties";
@@ -85,10 +85,10 @@ export function defaultFees(newId) {
 function baseLoanOf(inputs, overrides) {
   if (Number.isFinite(overrides?.baseLoan)) return overrides.baseLoan;
   const A = Math.round(Number(inputs.salesPrice) || 0);
-  return floorDollar(A - roundCents((A * (Number(inputs.downPaymentPct) || 0)) / 100));
+  return floorDollar(A - downPaymentOf(inputs).down);
 }
 
-export const canWaiveEscrows = (inputs) => inputs.program === "Conventional" && (Number(inputs.downPaymentPct) || 0) >= 20;
+export const canWaiveEscrows = (inputs) => inputs.program === "Conventional" && downPaymentOf(inputs).downPct >= 20;
 
 // The draft with every auto value filled in. The editor computes the summary
 // and saves from this, so what is shown is what is stored.

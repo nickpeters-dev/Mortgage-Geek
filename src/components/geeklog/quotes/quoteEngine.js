@@ -13,15 +13,15 @@
 // blocking checks exist to catch: a total that no longer equals its parts
 // stops Save and Print.
 
-import { PROGRAM_RATES, MIN_DOWN_PCT, USDA_TERM_YEARS, vaFundingFeePct, sellerCreditLimitCents, ipcRule, FEE_SECTION_IDS, normalizeSection } from "./quoteConfig.js";
-import { roundCents, floorDollar, levelPayment, beginningBalances, yearlyAveragePremium, aprFromStream } from "./quoteMath.js";
+import { PROGRAM_RATES, MIN_DOWN_PCT, USDA_TERM_YEARS, BUYDOWNS, vaFundingFeePct, sellerCreditLimitCents, ipcRule, FEE_SECTION_IDS, FEE_SECTIONS, normalizeSection } from "./quoteConfig.js";
+import { roundCents, floorDollar, levelPayment, beginningBalances, yearlyAveragePremium, aprFromStream, downPaymentOf } from "./quoteMath.js";
 
 // Every key an override may target, in editor order.
 export const OVERRIDE_KEYS = [
   "baseLoan", "upfrontMi", "upfrontMiFinanced", "totalLoan", "pi", "monthlyMi",
   "perDiem", "prepaidInterest", "insurancePrepaid", "insuranceReserve", "taxPrepaid", "taxReserve",
   "closingCostsSubtotal", "prepaidsSubtotal", "F", "G", "H", "K", "N", "cashToClose",
-  "monthlyPayment", "apr",
+  "monthlyPayment", "apr", "buydownCost",
 ];
 
 const sum = (arr) => arr.reduce((a, b) => a + b, 0);
@@ -39,10 +39,10 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
   const D = int(inputs.refinancePayoff);
   const E = int(inputs.debtsPaidOff);
   const J = int(inputs.otherNewLoans);
-  const downPct = Number(inputs.downPaymentPct) || 0;
 
-  // 1-3. Loan structure.
-  const down = roundCents((A * downPct) / 100);
+  // 1-3. Loan structure. The down payment is a percent of the price or a
+  // dollar amount (downPaymentOf).
+  const { down, downPct } = downPaymentOf(inputs);
   const baseLoan = ov("baseLoan", floorDollar(A - down));
   let upfrontPct = 0;
   if (program === "FHA") upfrontPct = PROGRAM_RATES.FHA.upfrontPct;
@@ -83,6 +83,19 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
   const miByYear = [];
   for (let y = 0; y * 12 < n; y++) miByYear.push(miByMonth[y * 12]);
 
+  // 6b. Temporary buydown (2-1 or 3-2-1). Each bought-down year pays P&I at
+  // the lower rate, figured on the full loan and term; the cost is 12 months
+  // of the gap to the note-rate payment, per year.
+  const bd = BUYDOWNS[inputs.buydown] || null;
+  const buydownPaidBy = inputs.buydownPaidBy === "buyer" ? "buyer" : "seller";
+  const buydownYears = bd ? bd.steps.map((step) => {
+    const yearRate = Math.max(0, Math.round((ratePct - step) * 1e6) / 1e6);
+    const yearPi = levelPayment(totalLoan, yearRate, n);
+    return { ratePct: yearRate, pi: yearPi, cost: (pi - yearPi) * 12 };
+  }) : [];
+  const buydownCost = bd ? ov("buydownCost", sum(buydownYears.map((y) => y.cost))) : 0;
+  const buydownSellerCredit = bd && buydownPaidBy === "seller" ? buydownCost : 0;
+
   // 7-8. Prepaids and escrow.
   const interestDays = int(inputs.interestDays);
   const perDiem = ov("perDiem", roundCents((totalLoan * ratePct) / 100 / 365));
@@ -106,9 +119,14 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
     const id = normalizeSection(f.section);
     sectionSubtotals[id] += int(f.amount);
   }
+  // The buydown is a 1300 charge, on the next line after the 1300 fees.
+  const s1300 = FEE_SECTIONS.find((s) => s.id === "1300");
+  const lines1300 = fees.filter((f) => normalizeSection(f.section) === "1300").map((f) => Number(f.line) || 0);
+  const buydownLine = bd ? String(Math.min(s1300.last, Math.max(s1300.first - 1, ...lines1300) + 1)) : "";
+  sectionSubtotals["1300"] += buydownCost;
   const sectionsSum = sum(Object.values(sectionSubtotals));
   const closingCostsSubtotal = ov("closingCostsSubtotal", sectionsSum);
-  const sellerPaidFees = sum(fees.filter((f) => f.sellerPaid).map((f) => int(f.amount)));
+  const sellerPaidFees = sum(fees.filter((f) => f.sellerPaid).map((f) => int(f.amount))) + buydownSellerCredit;
 
   // 10-15. Transaction summary.
   const Fparts = closingCostsSubtotal + prepaidsSubtotal + upfrontMi;
@@ -117,21 +135,35 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
   const Hparts = A + B + C + D + E + F + G;
   const H = ov("H", Hparts);
   const K = ov("K", I + J);
-  const L = int(inputs.sellerCredit);
+  // A seller-paid buydown is a seller credit of the same amount, so it counts
+  // toward the IPC limit and leaves cash to close unchanged.
+  const L = int(inputs.sellerCredit) + buydownSellerCredit;
   const customCredits = Array.isArray(inputs.customCredits) ? inputs.customCredits : [];
   const M = int(inputs.lenderCredit) + int(inputs.earnestMoney) + sum(customCredits.map((c) => int(c.amount)));
   const N = ov("N", L + M);
   const cashToClose = ov("cashToClose", H - K - N);
 
-  // 16. Monthly payment.
+  // 16. Monthly payment (at the note rate), and with a buydown the total
+  // payment for each bought-down year and the first full-rate year.
   const paymentParts = pi + monthlyMi + insuranceMonthly + taxMonthly + hoaMonthly;
   const monthlyPayment = ov("monthlyPayment", paymentParts);
+  const escrowsHoa = insuranceMonthly + taxMonthly + hoaMonthly;
+  const buydownSchedule = bd
+    ? [...buydownYears.map((y, k) => ({ year: k + 1, ratePct: y.ratePct, pi: y.pi, monthlyPayment: y.pi + (miByYear[k] || 0) + escrowsHoa })),
+      { year: buydownYears.length + 1, ratePct, pi, monthlyPayment: pi + (miByYear[buydownYears.length] || 0) + escrowsHoa }]
+    : [];
 
-  // 17. APR.
+  // 17. APR. Buydowns follow Reg Z commentary 1026.17(c)(1): a seller-paid
+  // buydown (separate agreement, not in the note) is left out entirely
+  // (comment 3.ii), so the APR stays on the note-rate payments. A buyer-paid
+  // buydown is a prepaid finance charge and the payment stream steps up with
+  // it, which gives the composite APR (comment 4).
   const financeChargeFees = sum(fees.filter((f) => f.financeCharge && !f.sellerPaid).map((f) => int(f.amount)));
-  const prepaidFinanceCharges = upfrontMi + prepaidInterest + G + financeChargeFees;
+  const buyerBuydown = bd && buydownPaidBy === "buyer";
+  const prepaidFinanceCharges = upfrontMi + prepaidInterest + G + financeChargeFees + (buyerBuydown ? buydownCost : 0);
   const amountFinanced = totalLoan - prepaidFinanceCharges;
-  const computedApr = ratePct > 0 && totalLoan > 0 ? aprFromStream(amountFinanced, miByMonth.map((m) => pi + m)) : null;
+  const stream = miByMonth.map((m, k) => (buyerBuydown && k < buydownYears.length * 12 ? buydownYears[Math.floor(k / 12)].pi : pi) + m);
+  const computedApr = ratePct > 0 && totalLoan > 0 ? aprFromStream(amountFinanced, stream) : null;
   const apr = ov("apr", computedApr);
 
   const lines = { A, B, C, D, E, F, G, H, I, J, K, L, M, N };
@@ -148,6 +180,7 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
   if (upfrontMiFinanced > upfrontMi) errors.push("Financed upfront amount is more than the upfront fee.");
   if (downPct < (MIN_DOWN_PCT[program] ?? 0)) errors.push(`${program} needs at least ${MIN_DOWN_PCT[program]}% down.`);
   if (program === "USDA" && int(inputs.termYears) !== USDA_TERM_YEARS) errors.push("USDA loans are 30-year only.");
+  if (bd && ratePct - bd.steps[0] <= 0) errors.push(`A ${bd.label} needs a rate above ${bd.steps[0]}%.`);
   mismatch("Total loan amount (I)", totalLoan, baseLoan + upfrontMiFinanced);
   mismatch("Closing costs subtotal", closingCostsSubtotal, sectionsSum);
   mismatch("Prepaids and escrow subtotal", prepaidsSubtotal, prepaidsParts);
@@ -161,7 +194,8 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
   // Interested party contribution limit. Over it blocks Save and Print,
   // except VA, whose limit here is an estimate (see quoteConfig.js).
   const ipc = ipcRule({ program, salesPrice: A, baseLoan });
-  const sellerCreditLimit = sellerCreditLimitCents({ program, salesPrice: A, baseLoan, closingCostsSubtotal });
+  // VA: a buydown is a seller concession inside the 4%, not a normal closing cost.
+  const sellerCreditLimit = sellerCreditLimitCents({ program, salesPrice: A, baseLoan, closingCostsSubtotal: closingCostsSubtotal - buydownCost });
   if (L > sellerCreditLimit) {
     const msg = `Seller credit (${money(L)}) is more than the ${program} IPC limit of ${money(sellerCreditLimit)}.`;
     if (ipc.blocks) errors.push(msg);
@@ -177,6 +211,8 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
     perDiem, interestDays, prepaidInterest, insurancePrepaid, insuranceReserve, taxPrepaid, taxReserve,
     aggregateAdjustment, prepaidsSubtotal, closingCostsSubtotal, sectionSubtotals, sellerPaidFees,
     lines, cashToClose, prepaidFinanceCharges, amountFinanced, apr,
+    buydownCost,
+    ...(bd ? { buydownLine, buydownSellerCredit, buydownSchedule } : {}),
   };
   const limits = { ipc: { ...ipc, limit: sellerCreditLimit, over: L > sellerCreditLimit } };
   return { results, miByMonth, computed: { apr: computedApr }, limits, checks: { errors, warnings, canSave: errors.length === 0 } };

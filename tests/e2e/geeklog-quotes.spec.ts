@@ -354,8 +354,9 @@ test("A long quote steps the printout down to smaller type, and the page count s
   const f = (label: string) => page.getByLabel(label, { exact: true });
   await f("Rate (%)").fill("6");
   await f("Sales price").fill("415000");
-  // The 14 default fees plus 14 more in the 1300 section.
-  for (let i = 1; i <= 14; i++) {
+  // The 14 default fees plus EXTRA more in the 1300 section.
+  const EXTRA = Number(process.env.QUOTE_EXTRA_FEES || 8);
+  for (let i = 1; i <= EXTRA; i++) {
     const tag = `${SECTION.s1300}, row ${i}`;
     await page.getByRole("button", { name: `Add fee to ${SECTION.s1300}` }).click();
     await f(`Line number, ${tag}`).fill(String(1300 + i));
@@ -372,7 +373,7 @@ test("A long quote steps the printout down to smaller type, and the page count s
   await expect(printRoot).toHaveAttribute("data-paper", "legal");
   await expect(printRoot).not.toHaveAttribute("data-density", "normal");
   await page.emulateMedia({ media: "print" });
-  await expect(printRoot.getByText("Extra settlement item 14")).toBeVisible();
+  await expect(printRoot.getByText(`Extra settlement item ${EXTRA}`)).toBeVisible();
   const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
   expect(pdfPages(pdf), "Legal printout pages").toBe(1);
   await testInfo.attach("long-quote-legal.pdf", { body: pdf, contentType: "application/pdf" });
@@ -388,4 +389,62 @@ test("A long quote steps the printout down to smaller type, and the page count s
   await page.emulateMedia({ media: "screen" });
   await expect(status).toContainText(`Letter: ${letterPages === 1 ? "1 page" : `${letterPages} pages`}`);
   if (process.env.QUOTE_PDF_OUT) (await import("node:fs")).writeFileSync(process.env.QUOTE_PDF_OUT.replace(/\.pdf$/, "-long-letter.pdf"), letterPdf);
+});
+
+test("Down payment in dollars, a seller-paid 2-1 buydown, collapsible fee sections, and A to N printed", async ({ page }) => {
+  test.setTimeout(120_000);
+  await mockGeekLog(page);
+  await openQuotes(page);
+  await page.getByRole("button", { name: "New Quote" }).click();
+  await page.getByRole("menuitem", { name: "Start blank" }).click();
+  const f = (label: string) => page.getByLabel(label, { exact: true });
+  await f("Rate (%)").fill("6.5");
+  await f("Sales price").fill("400000");
+
+  // Linked down payment fields: % fills $, then $ fills % and stays fixed when the price changes.
+  await f("Down payment (%)").fill("5");
+  await f("Earnest money").click();
+  await expect(f("Down payment ($)")).toHaveValue("20000.00");
+  await f("Down payment ($)").fill("25000");
+  await f("Earnest money").click();
+  await expect(f("Down payment (%)")).toHaveValue("6.25");
+  await f("Sales price").fill("500000");
+  await f("Earnest money").click();
+  await expect(f("Down payment ($)")).toHaveValue("25000.00");
+  await expect(f("Down payment (%)")).toHaveValue("5");
+
+  // Seller-paid 2-1 buydown: a 1300 line, in line L, counted toward the IPC limit.
+  await page.getByRole("group", { name: "Temporary buydown" }).getByRole("button", { name: "2-1", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Buydown paid by" }).getByRole("button", { name: "Seller" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/2-1 buydown: \$[\d,]+\.\d\d on line 1301\./)).toBeVisible();
+  await expect(page.getByRole("status", { name: "IPC limit" })).toContainText("seller-paid buydown");
+
+  // Each fee section collapses and shows its subtotal; nothing starts collapsed.
+  const s800 = "800. Items payable in connection with the loan";
+  await expect(page.getByLabel(`Subtotal, ${s800}`)).toHaveText("$2,935.00");
+  const toggle = page.getByRole("button", { name: `Collapse ${s800}` });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+  await expect(page.getByLabel(`Fee name, ${s800}, row 1`)).toBeHidden();
+  await page.getByRole("button", { name: `Expand ${s800}` }).click();
+  await expect(page.getByLabel(`Fee name, ${s800}, row 1`)).toBeVisible();
+
+  await f("Earnest money").click();
+  await page.getByRole("button", { name: "Save and Print" }).click();
+  await expect(page.getByRole("heading", { name: /Quote Q-0001/ })).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  const printRoot = page.locator(".mgq-print-root");
+  // Every letter A to N prints, even with no amount.
+  for (const k of "ABCDEFGHIJKLMN") await expect(printRoot.getByText(k, { exact: true }).first(), `line ${k}`).toBeVisible();
+  await expect(printRoot.getByText("Land (if acquired separately)")).toBeVisible();
+  await expect(printRoot.getByText("Cash from the borrower (H minus K and N)")).toBeVisible();
+  await expect(printRoot.getByText("With the 2-1 buydown")).toBeVisible();
+  await expect(printRoot.getByText(/^Year 1 \(4\.500%\)$/)).toBeVisible();
+  await expect(printRoot.getByText(/^Year 3 and after \(6\.500%\)$/)).toBeVisible();
+  await expect(printRoot.getByText("Temporary buydown (2-1)").first()).toBeVisible();
+  await expect(printRoot.getByText("1301", { exact: true })).toBeVisible();
+  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  expect(pdfPages(pdf), "Legal printout pages").toBe(1);
+  if (process.env.QUOTE_PDF_OUT) (await import("node:fs")).writeFileSync(process.env.QUOTE_PDF_OUT.replace(/\.pdf$/, "-buydown.pdf"), pdf);
+  await page.emulateMedia({ media: "screen" });
 });

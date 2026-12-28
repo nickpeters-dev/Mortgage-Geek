@@ -93,6 +93,9 @@ export function QuoteSummary({ program, results: r, checks, overrides = {}, onOv
         <Row label="Property taxes" value={r.taxMonthly} {...p} />
         {r.hoaMonthly > 0 && <Row label="HOA dues" value={r.hoaMonthly} {...p} />}
         <Row label="Total monthly payment" value={r.monthlyPayment} okey="monthlyPayment" {...p} strong />
+        {r.buydownSchedule && r.buydownSchedule.map((y, i) => (
+          <Row key={y.year} label={i === r.buydownSchedule.length - 1 ? `Year ${y.year} on, ${pct(y.ratePct)}` : `With buydown, year ${y.year}, ${pct(y.ratePct)}`} value={y.monthlyPayment} {...p} />
+        ))}
       </Block>
 
       <Block title="Prepaids and escrow">
@@ -104,6 +107,7 @@ export function QuoteSummary({ program, results: r, checks, overrides = {}, onOv
         <Row label="Property tax reserve" value={r.taxReserve} okey="taxReserve" {...p} />
         {r.aggregateAdjustment !== 0 && <Row label="Aggregate adjustment" value={r.aggregateAdjustment} {...p} />}
         <Row label="Prepaids and escrow subtotal" value={r.prepaidsSubtotal} okey="prepaidsSubtotal" {...p} strong />
+        {r.buydownCost > 0 && <Row label="Temporary buydown" value={r.buydownCost} okey="buydownCost" {...p} sub={`Line ${r.buydownLine}, ${r.buydownSellerCredit > 0 ? "seller-paid (in line L)" : "buyer-paid"}`} />}
         <Row label="Closing costs subtotal" value={r.closingCostsSubtotal} okey="closingCostsSubtotal" {...p} strong />
       </Block>
 

@@ -1,4 +1,4 @@
-# Quote Engine spec (engine version 1.1.0)
+# Quote Engine spec (engine version 1.2.0)
 
 The rules the Geek Log quote engine implements. The JS engine
 (src/components/geeklog/quotes/quoteEngine.js) and the independent Python
@@ -126,3 +126,39 @@ in 1.0.0. What changed:
   reserve months) come from the Cash to Close rules in src/data/closingCosts.js.
   They are inputs, not engine rules, so the reference does not model them;
   tests/quoteDefaults.test.mjs checks them against the Cash to Close page.
+
+## Changes in 1.2.0 (2026-12-28, owner decisions)
+
+Every 1.1.0 scenario gives the same figures. New inputs, all optional:
+
+| Field | Type | Meaning |
+|---|---|---|
+| downPaymentMode | "pct" (default) or "amount" | which down payment field was typed |
+| downPaymentAmount | cents | used when downPaymentMode is "amount" |
+| buydown | "none" (default), "2-1", "3-2-1" | temporary buydown |
+| buydownPaidBy | "seller" (default) or "buyer" | |
+
+Down payment:
+- When downPaymentMode is "amount": down = downPaymentAmount, limited to 0
+  through salesPrice. downPaymentPct is replaced everywhere it is used (VA
+  funding fee tier, the program minimum check) by down / salesPrice x 100.
+  baseLoan = floor to dollar(salesPrice - down) as before.
+
+Buydown (steps: 2-1 is [2, 1]; 3-2-1 is [3, 2, 1], in percentage points):
+- For year y = 1..len(steps): rate_y = ratePct - steps[y-1];
+  pi_y = the step 4 payment on totalLoan at rate_y over the full n months.
+  cost_y = (pi - pi_y) x 12. buydownCost = sum of cost_y.
+- buydownCost is a 1300 charge: it is added to closingCostsSubtotal (so to F).
+- Seller-paid: line L = sellerCredit + buydownCost (the seller credit pays it,
+  so it counts toward the interested party limit). For VA, the closing cost
+  part of the limit is closingCostsSubtotal - buydownCost (a buydown is a
+  concession inside the 4%).
+- Buyer-paid: line L = sellerCredit.
+- APR, per Reg Z commentary 1026.17(c)(1):
+  - Seller-paid (comment 3.ii, a separate agreement not in the note): no
+    change. The buydown is not a finance charge and the payment stream is the
+    note-rate stream.
+  - Buyer-paid (comment 4): buydownCost is added to prepaidFinanceCharges, and
+    for months k in year y <= len(steps) the payment is pi_y + miByMonth[k-1]
+    instead of pi + miByMonth[k-1]. Mortgage insurance is unchanged.
+- Output buydownCost (0 when there is no buydown).

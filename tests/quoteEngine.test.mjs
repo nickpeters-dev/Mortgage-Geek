@@ -47,7 +47,7 @@ const COMPARE = [
   "baseLoan", "upfrontMi", "upfrontMiFinanced", "upfrontMiCash", "totalLoan", "pi", "monthlyMi", "miMonths",
   "monthlyPayment", "perDiem", "prepaidInterest", "insurancePrepaid", "insuranceReserve", "taxPrepaid",
   "taxReserve", "aggregateAdjustment", "prepaidsSubtotal", "closingCostsSubtotal", "cashToClose",
-  "prepaidFinanceCharges", "amountFinanced",
+  "prepaidFinanceCharges", "amountFinanced", "buydownCost",
 ];
 
 for (const s of scen.scenarios) {
@@ -166,4 +166,63 @@ test("quote config agrees with the site's program data (mortgageMath.js)", () =>
   }
   assert.equal(vaFundingFeePct({ vaUse: "first", vaExempt: true, downPaymentPct: 0 }), 0);
   assert.equal(PROGRAM_RATES.USDA.annualFeePct, USDA_MI_RATE);
+});
+
+// Engine 1.2.0. Payment figures come from tests/reference/quote_engine_reference.py
+// (independent Decimal code): on Fixture 1's $407,483 total loan, 30 years,
+// P&I is $1,610.05 at 2.5%, $1,829.78 at 3.5%, $2,064.66 at 4.5%, $2,313.64 at
+// 5.5%; FHA MIP by year is $182.43, $179.89, $177.21, $174.38. Fixture 1's
+// insurance $80.00, taxes $250.01 and HOA $35.00 make $365.01 a month.
+test("buydown: 3-2-1 cost, yearly payments and line number", () => {
+  const { results: r } = computeQuote({ ...byId.fixture1_fha, buydown: "3-2-1", buydownPaidBy: "seller" }, {}, ctx);
+  // (2313.64-1610.05 + 2313.64-1829.78 + 2313.64-2064.66) x 12 = $17,237.16
+  assert.equal(r.buydownCost, 1723716);
+  assert.deepEqual(r.buydownSchedule.map((y) => [y.year, y.ratePct, y.pi, y.monthlyPayment]), [
+    [1, 2.5, 161005, 161005 + 18243 + 36501],
+    [2, 3.5, 182978, 182978 + 17989 + 36501],
+    [3, 4.5, 206466, 206466 + 17721 + 36501],
+    [4, 5.5, 231364, 231364 + 17438 + 36501],
+  ]);
+  // Fixture 1's last 1300 fee is line 1313, so the buydown prints on 1314.
+  assert.equal(r.buydownLine, "1314");
+  assert.equal(r.sectionSubtotals["1300"], 3500 + 3500 + 50000 + 25000 + 1723716);
+  // Seller-paid: the same amount is added to line L, so cash to close is unchanged.
+  assert.equal(r.lines.L, 500000 + 1723716);
+  assert.equal(r.cashToClose, 2151161);
+  assert.equal(r.apr.toFixed(3), "6.262", "seller-paid buydown leaves the APR on the note rate (Reg Z 17(c)(1)-3.ii)");
+});
+
+test("buydown: seller-paid counts toward the IPC limit, buyer-paid does not", () => {
+  // FHA limit on $415,000 is $24,900. $8,000 seller credit plus a $17,237.16 buydown is over it.
+  const seller = computeQuote({ ...byId.fixture1_fha, sellerCredit: 800000, buydown: "3-2-1", buydownPaidBy: "seller" }, {}, ctx);
+  assert.equal(seller.limits.ipc.over, true);
+  assert.ok(seller.checks.errors.some((e) => e.includes("IPC limit of $24,900.00")));
+  const buyer = computeQuote({ ...byId.fixture1_fha, sellerCredit: 800000, buydown: "3-2-1", buydownPaidBy: "buyer" }, {}, ctx);
+  assert.equal(buyer.limits.ipc.over, false);
+  assert.equal(buyer.results.lines.L, 800000);
+  // Buyer-paid adds the cost to cash to close.
+  assert.equal(buyer.results.cashToClose, computeQuote({ ...byId.fixture1_fha, sellerCredit: 800000 }, {}, ctx).results.cashToClose + 1723716);
+});
+
+test("buydown: VA's normal closing costs leave the buydown out of the limit", () => {
+  const plain = computeQuote(byId.va_financed_fee, {}, ctx);
+  const bd = computeQuote({ ...byId.va_financed_fee, buydown: "2-1" }, {}, ctx);
+  assert.equal(bd.limits.ipc.limit, plain.limits.ipc.limit);
+});
+
+test("buydown: a rate at or below the first step blocks", () => {
+  const { checks } = computeQuote({ ...byId.fixture1_fha, ratePct: 3, buydown: "3-2-1" }, {}, ctx);
+  assert.ok(checks.errors.some((e) => e.includes("needs a rate above 3%")));
+});
+
+test("down payment in dollars: minimum check uses the percent of price", () => {
+  // FHA minimum 3.5% of $415,000 is $14,525.00.
+  const at = computeQuote({ ...byId.fixture1_fha, downPaymentMode: "amount", downPaymentAmount: 1452500 }, {}, ctx);
+  assert.ok(!at.checks.errors.some((e) => e.includes("down")));
+  assert.equal(at.results.baseLoan, 40047500);
+  const under = computeQuote({ ...byId.fixture1_fha, downPaymentMode: "amount", downPaymentAmount: 1452400 }, {}, ctx);
+  assert.ok(under.checks.errors.some((e) => e.includes("at least 3.5% down")));
+  // More than the price is held to the price.
+  const all = computeQuote({ ...byId.conventional_mi_points, downPaymentMode: "amount", downPaymentAmount: 99900000 }, {}, ctx);
+  assert.equal(all.results.downPayment, 35000000);
 });
