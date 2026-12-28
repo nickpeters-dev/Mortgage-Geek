@@ -525,6 +525,11 @@ rules against their published source before writing expected values.
   the same Reg Z reference test as Cash to Close (`cash_to_close_apr.py`).
 - **Resolution criteria (proposed):** one set of estimate assumptions, defined once and used by
   both pages.
+- **Status (2026-12-28): on hold by owner decision, still open.** Direction agreed: Cash to
+  Close and PreQual should move to the Geek Log quote engine's APR method
+  (`src/components/geeklog/quotes/quoteEngine.js`, which matches the owner's worksheet: 6.262%
+  on Fixture 1, where Cash to Close gives 6.46%). Do not change either public calculator until
+  the owner says to start.
 
 ## D-12: Maury and Robertson counties get the national default loan limits
 
