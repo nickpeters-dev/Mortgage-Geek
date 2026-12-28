@@ -8,13 +8,22 @@
 
 import { fhaMiRate } from "../../../utils/mortgageMath.js";
 
-export const QUOTE_ENGINE_VERSION = "1.1.0";
+export const QUOTE_ENGINE_VERSION = "1.2.0";
 
 export const QUOTE_PROGRAMS = ["Conventional", "FHA", "VA", "USDA"];
 
 // Eligibility, the same rules the public Cash to Close tool applies.
 export const MIN_DOWN_PCT = { Conventional: 3, FHA: 3.5, VA: 0, USDA: 0 };
 export const USDA_TERM_YEARS = 30;
+
+// Temporary buydowns (engine 1.2.0): rate reduction, in points, for each
+// bought-down year. The cost is 12 months of the gap between the note-rate
+// payment and each lower payment, both figured on the full loan and term.
+export const BUYDOWNS = {
+  "2-1": { label: "2-1 buydown", steps: [2, 1] },
+  "3-2-1": { label: "3-2-1 buydown", steps: [3, 2, 1] },
+};
+export const BUYDOWN_PAYERS = ["seller", "buyer"];
 
 export const PROGRAM_RATES = {
   FHA: {

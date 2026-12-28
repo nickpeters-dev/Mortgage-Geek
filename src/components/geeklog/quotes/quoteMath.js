@@ -20,6 +20,21 @@ export function floorDollar(cents) {
   return Math.floor((cents + 1e-7) / 100) * 100;
 }
 
+// Down payment from the inputs (engine 1.2.0): a percent of the price, or a
+// dollar amount when downPaymentMode is "amount". Returns { down, downPct }:
+// down in cents (never more than the price), and the percent it is of the
+// price (to 6 decimals when entered in dollars), which drives the program
+// minimums, the VA funding fee tier and the FHA MIP table.
+export function downPaymentOf(inputs) {
+  const A = Number.isFinite(inputs?.salesPrice) ? Math.round(inputs.salesPrice) : 0;
+  if (inputs?.downPaymentMode === "amount") {
+    const down = Math.min(Math.max(0, Math.round(Number(inputs.downPaymentAmount) || 0)), Math.max(0, A));
+    return { down, downPct: A > 0 ? Math.round((down / A) * 1e8) / 1e6 : 0 };
+  }
+  const downPct = Number(inputs?.downPaymentPct) || 0;
+  return { down: roundCents((A * downPct) / 100), downPct };
+}
+
 // Level payment in cents, rounded to the cent.
 export function levelPayment(principal, ratePct, n) {
   const r = ratePct / 100 / 12;

@@ -28,8 +28,20 @@ test("client field lists match the server allow-list", () => {
   assert.deepEqual(sorted(TEMPLATE_INPUT_KEYS), sorted(Object.keys(TEMPLATE_INPUT_FIELDS)));
   assert.deepEqual(sorted(RESULT_KEYS), sorted(Object.keys(RESULT_FIELDS)));
   assert.deepEqual(sorted(OVERRIDE_KEYS), sorted(Object.keys(OVERRIDE_FIELDS)));
+  // With a buydown the engine returns every stored key; without one, all but
+  // the three buydown-only details.
+  const BUYDOWN_ONLY = ["buydownLine", "buydownSellerCredit", "buydownSchedule"];
+  const { results: withBd } = computeQuote({ ...fx1, buydown: "2-1" }, {}, { quoteDate: "2026-12-27" });
+  assert.deepEqual(sorted(Object.keys(withBd)), sorted(RESULT_KEYS), "engine results are exactly the stored result keys");
   const { results } = computeQuote(fx1, {}, { quoteDate: "2026-12-27" });
-  assert.deepEqual(sorted(Object.keys(results)), sorted(RESULT_KEYS), "engine results are exactly the stored result keys");
+  assert.deepEqual(sorted(Object.keys(results)), sorted(RESULT_KEYS.filter((k) => !BUYDOWN_ONLY.includes(k))));
+});
+
+test("a quote with a buydown and a dollar down payment validates", () => {
+  const draft = fixtureDraft();
+  draft.inputs = { ...draft.inputs, buydown: "3-2-1", buydownPaidBy: "buyer", downPaymentMode: "amount", downPaymentAmount: 2000000 };
+  const { results } = computeQuote(draft.inputs, {}, { quoteDate: draft.quoteDate });
+  assert.equal(validate(buildQuotePayload(draft, results), QUOTE_SCHEMA, "quote"), null);
 });
 
 test("a saved-quote payload validates and carries no customer name or street", () => {

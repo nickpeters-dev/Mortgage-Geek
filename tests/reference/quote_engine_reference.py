@@ -2,7 +2,7 @@
 Independent Python reference for the Geek Log quote engine, written to
 tests/reference/quote_engine_expected.json.
 
-Written from tests/reference/quote_engine_spec.md only (engine version 1.0.0).
+Written from tests/reference/quote_engine_spec.md only (engine version 1.2.0).
 It does not read or import the JavaScript engine
 (src/components/geeklog/quotes/quoteEngine.js); the two are meant to agree
 because they follow the same written rules, not because one copies the other.
@@ -28,7 +28,7 @@ getcontext().prec = 50
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCENARIOS = os.path.join(HERE, "quote_engine_scenarios.json")
 EXPECTED = os.path.join(HERE, "quote_engine_expected.json")
-ENGINE_VERSION = "1.1.0"
+ENGINE_VERSION = "1.2.0"
 
 HUNDRED = D(100)
 TWELVE = D(12)
@@ -114,10 +114,13 @@ def compute(inp):
     rate_pct = D(str(inp["ratePct"]))
     r = rate_pct / HUNDRED / TWELVE
     sales = int(inp["salesPrice"])
-    dp_pct = D(str(inp["downPaymentPct"]))
-
-    # 1
-    down = rnd(D(sales) * dp_pct / HUNDRED)
+    # 1 (1.2.0: the down payment may be typed in dollars)
+    if inp.get("downPaymentMode") == "amount":
+        down = min(max(0, int(inp.get("downPaymentAmount", 0))), sales)
+        dp_pct = D(down) / D(sales) * HUNDRED if sales > 0 else D(0)
+    else:
+        dp_pct = D(str(inp["downPaymentPct"]))
+        down = rnd(D(sales) * dp_pct / HUNDRED)
     base_loan = floor_dollar(sales - down)
 
     # 2
@@ -163,6 +166,12 @@ def compute(inp):
     monthly_mi = mi[0]
     mi_months = sum(1 for m in mi if m > 0)
 
+    # 1.2.0 buydown
+    steps = {"2-1": [2, 1], "3-2-1": [3, 2, 1]}.get(inp.get("buydown", "none"), [])
+    buyer_paid = inp.get("buydownPaidBy", "seller") == "buyer"
+    year_pi = [payment(total_loan, (rate_pct - D(s)) / HUNDRED / TWELVE, n) for s in steps]
+    buydown_cost = sum((pi - p) * 12 for p in year_pi)
+
     # 7
     per_diem = rnd(D(total_loan) * rate_pct / HUNDRED / D(365))
     prepaid_interest = per_diem * int(inp["interestDays"])
@@ -177,7 +186,7 @@ def compute(inp):
     prepaids = prepaid_interest + ins_pre + ins_res + tax_pre + tax_res + agg
 
     # 9
-    closing = sum(int(f["amount"]) for f in inp["fees"])
+    closing = sum(int(f["amount"]) for f in inp["fees"]) + buydown_cost
 
     # 10-15
     A = sales
@@ -191,7 +200,7 @@ def compute(inp):
     I = total_loan
     J = int(inp["otherNewLoans"])
     K = I + J
-    L = int(inp["sellerCredit"])
+    L = int(inp["sellerCredit"]) + (0 if buyer_paid else buydown_cost)
     M = int(inp["lenderCredit"]) + int(inp["earnestMoney"]) + sum(int(c["amount"]) for c in inp["customCredits"])
     N = L + M
     cash_to_close = H - K - N
@@ -203,8 +212,13 @@ def compute(inp):
     pfc = upfront + prepaid_interest + G + sum(
         int(f["amount"]) for f in inp["fees"] if f["financeCharge"] and not f["sellerPaid"]
     )
+    stream = [pi + m for m in mi]
+    if steps and buyer_paid:
+        pfc += buydown_cost
+        for k in range(len(steps) * 12):
+            stream[k] = year_pi[k // 12] + mi[k]
     amount_financed = total_loan - pfc
-    apr = solve_apr(amount_financed, [pi + m for m in mi])
+    apr = solve_apr(amount_financed, stream)
 
     return {
         "baseLoan": base_loan,
@@ -232,6 +246,7 @@ def compute(inp):
         "prepaidFinanceCharges": pfc,
         "amountFinanced": amount_financed,
         "apr": float(apr),
+        "buydownCost": buydown_cost,
     }
 
 

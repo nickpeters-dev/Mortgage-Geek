@@ -13,17 +13,19 @@
 import { QUOTE_ENGINE_VERSION, PROGRAM_RATES, normalizeSection } from "./quoteConfig.js";
 import { DEFAULT_STATE, DEFAULT_COUNTY, CLOSING_DAYS_OUT, addDaysIso, allAuto, noAuto, defaultFees } from "./quoteDefaults.js";
 import { OVERRIDE_KEYS } from "./quoteEngine.js";
+import { downPaymentOf } from "./quoteMath.js";
 
 export const TEMPLATE_INPUT_KEYS = [
   "program", "termYears", "downPaymentPct", "fhaAnnualMipPct", "convMiFactorPct", "vaUse", "vaExempt",
   "financeUpfront", "insurancePrepaidMonths", "insuranceReserveMonths", "taxPrepaidMonths", "taxReserveMonths",
-  "fees", "sellerCredit", "lenderCredit", "earnestMoney", "customCredits",
+  "fees", "sellerCredit", "lenderCredit", "earnestMoney", "customCredits", "buydown", "buydownPaidBy",
 ];
 
 export const QUOTE_INPUT_KEYS = [
   ...TEMPLATE_INPUT_KEYS,
   "ratePct", "salesPrice", "pointsPct", "improvements", "land", "refinancePayoff", "debtsPaidOff",
   "otherNewLoans", "interestDays", "insuranceMonthly", "taxMonthly", "hoaMonthly", "aggregateAdjustment",
+  "downPaymentMode", "downPaymentAmount",
 ];
 
 export const RESULT_KEYS = [
@@ -32,6 +34,7 @@ export const RESULT_KEYS = [
   "monthlyPayment", "perDiem", "interestDays", "prepaidInterest", "insurancePrepaid", "insuranceReserve",
   "taxPrepaid", "taxReserve", "aggregateAdjustment", "prepaidsSubtotal", "closingCostsSubtotal",
   "sectionSubtotals", "sellerPaidFees", "lines", "cashToClose", "prepaidFinanceCharges", "amountFinanced", "apr",
+  "buydownCost", "buydownLine", "buydownSellerCredit", "buydownSchedule",
 ];
 
 let seq = 0;
@@ -39,12 +42,13 @@ export const newRowId = (prefix) => `${prefix}-${Date.now().toString(36)}${(seq+
 
 export function defaultInputs() {
   return {
-    program: "FHA", termYears: 30, ratePct: 0, salesPrice: 0, downPaymentPct: 3.5, pointsPct: 0,
+    program: "FHA", termYears: 30, ratePct: 0, salesPrice: 0, downPaymentPct: 3.5, downPaymentMode: "pct", downPaymentAmount: 0, pointsPct: 0,
     improvements: 0, land: 0, refinancePayoff: 0, debtsPaidOff: 0, otherNewLoans: 0,
     fhaAnnualMipPct: 0.55, convMiFactorPct: 0, vaUse: "first", vaExempt: false, financeUpfront: true,
     interestDays: 15, insuranceMonthly: 0, taxMonthly: 0, hoaMonthly: 0,
     insurancePrepaidMonths: 12, insuranceReserveMonths: 3, taxPrepaidMonths: 0, taxReserveMonths: 3,
     aggregateAdjustment: 0, fees: [], sellerCredit: 0, lenderCredit: 0, earnestMoney: 0, customCredits: [],
+    buydown: "none", buydownPaidBy: "seller",
   };
 }
 
@@ -141,7 +145,7 @@ export function draftFromTemplate(template, todayIso) {
 
 // Editor default for the FHA annual MIP factor from the config table.
 export function defaultFhaMip(inputs, baseLoanCents) {
-  return PROGRAM_RATES.FHA.annualMipPct({ termYears: inputs.termYears, baseLoanDollars: baseLoanCents / 100, downPaymentPct: inputs.downPaymentPct });
+  return PROGRAM_RATES.FHA.annualMipPct({ termYears: inputs.termYears, baseLoanDollars: baseLoanCents / 100, downPaymentPct: downPaymentOf(inputs).downPct });
 }
 
 // Suggested print file name: quote number and program only. Never a name.
