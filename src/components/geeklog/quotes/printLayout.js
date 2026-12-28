@@ -69,3 +69,37 @@ export function splitColumns(weights) {
 export function blockWeight({ rows = 0, heading = true, total = false, boxed = false }) {
   return (heading ? 1.3 : 0) + rows + (total ? 1.3 : 0) + (boxed ? 1 : 0) + 0.5;
 }
+
+// Two balanced columns for the itemized costs, where a section may continue
+// from the bottom of the left column to the top of the right one. blocks:
+// [{ rows, total, atomic }] in order (rows = row count; total = has a total
+// row; atomic = never split, e.g. the boxed recap). A heading never sits alone
+// at the bottom of a column, a total row never starts one, and a split leaves
+// at least two rows of the section on each side (a section of three rows or
+// fewer stays whole).
+// Returns [left, right], each a list of { block, from, to, continued, total }
+// (rows from..to-1 of that block; continued = the heading is a continuation).
+export function splitBlocksByRow(blocks) {
+  const units = [];
+  blocks.forEach((b, i) => {
+    if (b.atomic || b.rows <= 3) {
+      units.push({ block: i, from: 0, to: b.rows, weight: blockWeight({ rows: b.rows, total: b.total, boxed: b.atomic, heading: !b.atomic }) });
+      return;
+    }
+    // First two rows with the heading, last two rows with the total.
+    units.push({ block: i, from: 0, to: 2, weight: 2 + 1.3 + 0.5 });
+    for (let k = 2; k < b.rows - 2; k++) units.push({ block: i, from: k, to: k + 1, weight: 1 });
+    units.push({ block: i, from: b.rows - 2, to: b.rows, weight: 2 + (b.total ? 1.3 : 0) });
+  });
+  const cut = splitColumns(units.map((u) => u.weight));
+  const group = (list) => {
+    const out = [];
+    for (const u of list) {
+      const prev = out[out.length - 1];
+      if (prev && prev.block === u.block) prev.to = u.to;
+      else out.push({ block: u.block, from: u.from, to: u.to });
+    }
+    return out.map((p) => ({ ...p, continued: p.from > 0, total: !!blocks[p.block].total && p.to === blocks[p.block].rows }));
+  };
+  return [group(units.slice(0, cut)), group(units.slice(cut))];
+}

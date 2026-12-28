@@ -5,7 +5,7 @@
 //   Letter: (11 - 0.8) x 96 = 979.2  -> 979 - 16  = 963 px
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { usableHeightPx, pickFit, splitColumns, CONTENT_WIDTH_PX, DEFAULT_PAPER } from "../src/components/geeklog/quotes/printLayout.js";
+import { usableHeightPx, pickFit, splitColumns, splitBlocksByRow, CONTENT_WIDTH_PX, DEFAULT_PAPER } from "../src/components/geeklog/quotes/printLayout.js";
 
 test("paper sizes: Legal is the default, usable heights and content width", () => {
   assert.equal(DEFAULT_PAPER, "legal");
@@ -42,4 +42,32 @@ test("splitColumns: balanced, order kept, ties make the left column taller", () 
   assert.equal(splitColumns([10, 8, 7, 6, 5]), 2);
   // Even split: [2,2 | 2,2].
   assert.equal(splitColumns([2, 2, 2, 2]), 2);
+});
+
+test("splitBlocksByRow: a long section continues in the right column", () => {
+  // 800 with 7 rows, 1300 with 20 rows and a total, then an atomic recap.
+  // Unit weights: 800 = 2.8 + 6 = 8.8; 1300 = 2.8 + 18 + 2.3 = 23.1; recap = 3 rows + 1.3 total + 1 box + 0.5 gap = 5.8.
+  const [left, right] = splitBlocksByRow([{ rows: 7 }, { rows: 20, total: true }, { rows: 3, total: true, atomic: true }]);
+  // Total 37.7. 800 plus the first 8 rows of 1300 on the left is 8.8 + 2.8 + 7 = 18.6 against 19.1;
+  // one more row would make 19.6 against 18.1. So the cut is after row 8.
+  assert.deepEqual(left, [{ block: 0, from: 0, to: 7, continued: false, total: false }, { block: 1, from: 0, to: 8, continued: false, total: false }]);
+  assert.deepEqual(right, [{ block: 1, from: 8, to: 20, continued: true, total: true }, { block: 2, from: 0, to: 3, continued: false, total: true }]);
+});
+
+test("splitBlocksByRow: short sections stay whole", () => {
+  const [left, right] = splitBlocksByRow([{ rows: 1 }, { rows: 1, total: true }]);
+  assert.deepEqual(left, [{ block: 0, from: 0, to: 1, continued: false, total: false }]);
+  assert.deepEqual(right, [{ block: 1, from: 0, to: 1, continued: false, total: true }]);
+});
+
+test("splitBlocksByRow: a split keeps at least two rows on each side", () => {
+  // One section of 10 rows with a total: units 3.8 (rows 1-2 with heading), five single rows,
+  // 3.3 (rows 9-10 with total); 13.1 in all. Rows 1-5 on the left is 6.8 against 6.3.
+  const [left, right] = splitBlocksByRow([{ rows: 10, total: true }]);
+  assert.deepEqual(left, [{ block: 0, from: 0, to: 5, continued: false, total: false }]);
+  assert.deepEqual(right, [{ block: 0, from: 5, to: 10, continued: true, total: true }]);
+  // Four rows a side: whole sections only (5.8 against 7.1 beats any split).
+  const [l2, r2] = splitBlocksByRow([{ rows: 4 }, { rows: 4, total: true }]);
+  assert.deepEqual(l2.map((p) => [p.block, p.from, p.to]), [[0, 0, 4]]);
+  assert.deepEqual(r2.map((p) => [p.block, p.from, p.to]), [[1, 0, 4]]);
 });
