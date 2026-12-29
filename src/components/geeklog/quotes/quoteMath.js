@@ -36,6 +36,18 @@ export function downPaymentOf(inputs) {
 }
 
 // Level payment in cents, rounded to the cent.
+// Lender credit (engine 1.3.0), typed in dollars or as a percent of the total
+// loan amount (line I), as Encompass line 802b. Returns { credit, creditPct }.
+export function lenderCreditOf(inputs, totalLoan) {
+  const I = Number.isFinite(totalLoan) ? Math.round(totalLoan) : 0;
+  if (inputs?.lenderCreditMode === "pct") {
+    const creditPct = Math.max(0, Number(inputs.lenderCreditPct) || 0);
+    return { credit: roundCents((I * creditPct) / 100), creditPct };
+  }
+  const credit = Math.max(0, Math.round(Number(inputs?.lenderCredit) || 0));
+  return { credit, creditPct: I > 0 ? Math.round((credit / I) * 1e8) / 1e6 : 0 };
+}
+
 export function levelPayment(principal, ratePct, n) {
   const r = ratePct / 100 / 12;
   if (r === 0) return roundCents(principal / n);

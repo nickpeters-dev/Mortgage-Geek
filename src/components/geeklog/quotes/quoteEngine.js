@@ -14,7 +14,7 @@
 // stops Save and Print.
 
 import { PROGRAM_RATES, MIN_DOWN_PCT, USDA_TERM_YEARS, BUYDOWNS, vaFundingFeePct, sellerCreditLimitCents, ipcRule, FEE_SECTION_IDS, FEE_SECTIONS, normalizeSection } from "./quoteConfig.js";
-import { roundCents, floorDollar, levelPayment, beginningBalances, yearlyAveragePremium, aprFromStream, downPaymentOf } from "./quoteMath.js";
+import { roundCents, floorDollar, levelPayment, beginningBalances, yearlyAveragePremium, aprFromStream, downPaymentOf, lenderCreditOf } from "./quoteMath.js";
 
 // Every key an override may target, in editor order.
 export const OVERRIDE_KEYS = [
@@ -139,7 +139,10 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
   // toward the IPC limit and leaves cash to close unchanged.
   const L = int(inputs.sellerCredit) + buydownSellerCredit;
   const customCredits = Array.isArray(inputs.customCredits) ? inputs.customCredits : [];
-  const M = int(inputs.lenderCredit) + int(inputs.earnestMoney) + sum(customCredits.map((c) => int(c.amount)));
+  // The lender credit (line 802b) is a credit in M, as on the worksheet. It
+  // does not change the APR.
+  const { credit: lenderCredit, creditPct: lenderCreditPct } = lenderCreditOf(inputs, totalLoan);
+  const M = lenderCredit + int(inputs.earnestMoney) + sum(customCredits.map((c) => int(c.amount)));
   const N = ov("N", L + M);
   const cashToClose = ov("cashToClose", H - K - N);
 
@@ -202,7 +205,7 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
     else warnings.push(`${msg} The VA limit is an estimate: check what counts as normal closing costs.`);
   }
   if (L < sellerPaidFees) warnings.push(`Seller credit (${money(L)}) is less than the fees marked seller-paid (${money(sellerPaidFees)}).`);
-  const costCredits = L + int(inputs.lenderCredit) + sum(customCredits.map((c) => int(c.amount)));
+  const costCredits = L + lenderCredit + sum(customCredits.map((c) => int(c.amount)));
   if (costCredits > F + G) warnings.push(`Seller, lender and other credits (${money(costCredits)}) are more than the costs they can pay (${money(F + G)}).`);
 
   const results = {
@@ -211,7 +214,7 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
     perDiem, interestDays, prepaidInterest, insurancePrepaid, insuranceReserve, taxPrepaid, taxReserve,
     aggregateAdjustment, prepaidsSubtotal, closingCostsSubtotal, sectionSubtotals, sellerPaidFees,
     lines, cashToClose, prepaidFinanceCharges, amountFinanced, apr,
-    buydownCost,
+    buydownCost, lenderCredit, lenderCreditPct,
     ...(bd ? { buydownLine, buydownSellerCredit, buydownSchedule } : {}),
   };
   const limits = { ipc: { ...ipc, limit: sellerCreditLimit, over: L > sellerCreditLimit } };

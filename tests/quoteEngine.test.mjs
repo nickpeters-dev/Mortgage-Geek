@@ -47,7 +47,7 @@ const COMPARE = [
   "baseLoan", "upfrontMi", "upfrontMiFinanced", "upfrontMiCash", "totalLoan", "pi", "monthlyMi", "miMonths",
   "monthlyPayment", "perDiem", "prepaidInterest", "insurancePrepaid", "insuranceReserve", "taxPrepaid",
   "taxReserve", "aggregateAdjustment", "prepaidsSubtotal", "closingCostsSubtotal", "cashToClose",
-  "prepaidFinanceCharges", "amountFinanced", "buydownCost",
+  "prepaidFinanceCharges", "amountFinanced", "buydownCost", "lenderCredit",
 ];
 
 for (const s of scen.scenarios) {
@@ -225,4 +225,29 @@ test("down payment in dollars: minimum check uses the percent of price", () => {
   // More than the price is held to the price.
   const all = computeQuote({ ...byId.conventional_mi_points, downPaymentMode: "amount", downPaymentAmount: 99900000 }, {}, ctx);
   assert.equal(all.results.downPayment, 35000000);
+});
+
+// Engine 1.3.0. Expected figures are worked by hand from the spec (and match
+// tests/reference/quote_engine_reference.py, scenario fha_lender_credit_pct).
+test("lender credit as a percent follows the total loan amount", () => {
+  // 0.375% of $407,483.00 is $1,528.06125, rounded to $1,528.06.
+  const { results: r } = computeQuote({ ...byId.fixture1_fha, lenderCreditMode: "pct", lenderCreditPct: 0.375 }, {}, ctx);
+  assert.equal(r.lenderCredit, 152806);
+  assert.equal(r.lenderCreditPct, 0.375);
+  assert.equal(r.lines.M, 152806);
+  assert.equal(r.cashToClose, 2151161 - 152806);
+  assert.equal(r.apr.toFixed(3), "6.262");
+  // A higher price moves the dollars, not the percent.
+  const up = computeQuote({ ...byId.fixture1_fha, salesPrice: 50000000, lenderCreditMode: "pct", lenderCreditPct: 0.375 }, {}, ctx).results;
+  assert.equal(up.lenderCredit, Math.round(up.totalLoan * 0.375 / 100));
+});
+
+test("lender credit in dollars reports its percent of the total loan", () => {
+  // $1,000.00 of $407,483.00 is 0.2454091...%, kept to 6 decimals.
+  const { results: r } = computeQuote({ ...byId.fixture1_fha, lenderCreditMode: "amount", lenderCredit: 100000 }, {}, ctx);
+  assert.equal(r.lenderCredit, 100000);
+  assert.equal(r.lenderCreditPct, 0.245409);
+  // Quotes saved before 1.3.0 have no mode: the dollars are used.
+  const old = computeQuote({ ...byId.fixture1_fha, lenderCredit: 50000 }, {}, ctx).results;
+  assert.equal(old.lenderCredit, 50000);
 });

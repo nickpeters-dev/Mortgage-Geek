@@ -2,7 +2,7 @@
 Independent Python reference for the Geek Log quote engine, written to
 tests/reference/quote_engine_expected.json.
 
-Written from tests/reference/quote_engine_spec.md only (engine version 1.2.0).
+Written from tests/reference/quote_engine_spec.md only (engine version 1.3.0).
 It does not read or import the JavaScript engine
 (src/components/geeklog/quotes/quoteEngine.js); the two are meant to agree
 because they follow the same written rules, not because one copies the other.
@@ -28,7 +28,7 @@ getcontext().prec = 50
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCENARIOS = os.path.join(HERE, "quote_engine_scenarios.json")
 EXPECTED = os.path.join(HERE, "quote_engine_expected.json")
-ENGINE_VERSION = "1.2.0"
+ENGINE_VERSION = "1.3.0"
 
 HUNDRED = D(100)
 TWELVE = D(12)
@@ -201,7 +201,12 @@ def compute(inp):
     J = int(inp["otherNewLoans"])
     K = I + J
     L = int(inp["sellerCredit"]) + (0 if buyer_paid else buydown_cost)
-    M = int(inp["lenderCredit"]) + int(inp["earnestMoney"]) + sum(int(c["amount"]) for c in inp["customCredits"])
+    # 1.3.0: the lender credit may be typed as a percent of the total loan
+    if inp.get("lenderCreditMode") == "pct":
+        lender_credit = rnd(D(total_loan) * D(str(inp.get("lenderCreditPct", 0))) / HUNDRED)
+    else:
+        lender_credit = int(inp["lenderCredit"])
+    M = lender_credit + int(inp["earnestMoney"]) + sum(int(c["amount"]) for c in inp["customCredits"])
     N = L + M
     cash_to_close = H - K - N
 
@@ -247,6 +252,7 @@ def compute(inp):
         "amountFinanced": amount_financed,
         "apr": float(apr),
         "buydownCost": buydown_cost,
+        "lenderCredit": lender_credit,
     }
 
 

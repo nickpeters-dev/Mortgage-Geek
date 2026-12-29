@@ -58,6 +58,8 @@ export const TEMPLATE_INPUT_FIELDS = {
   fees: S.arr(FEE, 60),
   sellerCredit: cents(),
   lenderCredit: cents(),
+  lenderCreditMode: S.oneOf(["amount", "pct"]),
+  lenderCreditPct: S.num(0, 10),
   earnestMoney: cents(),
   customCredits: S.arr(CREDIT, 20),
   buydown: S.oneOf(["none", "2-1", "3-2-1"]),
@@ -106,7 +108,7 @@ export const RESULT_FIELDS = {
   sectionSubtotals: S.obj(Object.fromEntries(SECTIONS.map((s) => [s, S.int()]))),
   sellerPaidFees: S.int(), lines: S.obj(LINE_FIELDS), cashToClose: S.int(),
   prepaidFinanceCharges: S.int(), amountFinanced: S.int(), apr: S.num(0, 50),
-  buydownCost: S.int(), buydownLine: S.str(4, /^\d{4}$/), buydownSellerCredit: S.int(),
+  buydownCost: S.int(), lenderCredit: S.int(), lenderCreditPct: S.num(0, 100), buydownLine: S.str(4, /^\d{4}$/), buydownSellerCredit: S.int(),
   buydownSchedule: S.arr(S.obj({ year: S.int(1, 10), ratePct: S.num(0, 25), pi: S.int(), monthlyPayment: S.int() }, ["year", "ratePct", "pi", "monthlyPayment"]), 4),
 };
 

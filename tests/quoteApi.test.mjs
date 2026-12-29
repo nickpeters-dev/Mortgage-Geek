@@ -44,6 +44,16 @@ test("a quote with a buydown and a dollar down payment validates", () => {
   assert.equal(validate(buildQuotePayload(draft, results), QUOTE_SCHEMA, "quote"), null);
 });
 
+test("a quote with a lender credit typed as a percent validates; a bad mode does not", () => {
+  const draft = fixtureDraft();
+  draft.inputs = { ...draft.inputs, lenderCreditMode: "pct", lenderCreditPct: 0.375 };
+  const { results } = computeQuote(draft.inputs, {}, { quoteDate: draft.quoteDate });
+  const payload = buildQuotePayload(draft, results);
+  assert.equal(validate(payload, QUOTE_SCHEMA, "quote"), null);
+  payload.options[0].inputs.lenderCreditMode = "percent";
+  assert.notEqual(validate(payload, QUOTE_SCHEMA, "quote"), null);
+});
+
 test("a saved-quote payload validates and carries no customer name or street", () => {
   const draft = fixtureDraft();
   // Stray keys someone might add by mistake: none of them may travel.
