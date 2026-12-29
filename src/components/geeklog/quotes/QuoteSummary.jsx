@@ -1,5 +1,5 @@
-// Live summary beside the quote editor (and read-only on a saved quote):
-// loan, monthly payment, prepaids, lines A-N, cash to close, APR, then the
+// Live summary beside the quote editor (and read-only on a saved quote): the
+// total monthly payment card (stacked parts, P&I first), cash to close, loan, prepaids, lines A-N, cash to close, APR, then the
 // blocking errors and the warnings.
 //
 // Overrides: every calculated row has an Override button. An overridden row is
@@ -18,12 +18,12 @@ const LINE_LABELS = {
 };
 const LINE_OVERRIDES = { F: "F", G: "G", H: "H", I: "totalLoan", K: "K", N: "N" };
 
-function Row({ label, value, display, okey, overrides, onOverride, readOnly, strong, kind = "money", sub }) {
+function Row({ label, value, display, okey, overrides, onOverride, readOnly, strong, emphasis, kind = "money", sub }) {
   const isOver = okey && overrides && Object.prototype.hasOwnProperty.call(overrides, okey);
   const text = display ?? (kind === "apr" ? pct(value) : money(value));
   return (
     <div style={{ display: "grid", gridTemplateColumns: "1fr auto", alignItems: "center", gap: 8, padding: "5px 0", borderTop: strong ? `1px solid ${T.line}` : "none" }}>
-      <div style={{ fontFamily: FF.body, fontSize: 13, color: strong ? T.cream : T.dim, fontWeight: strong ? 700 : 500, minWidth: 0 }}>
+      <div style={{ fontFamily: FF.body, fontSize: 13, color: strong || emphasis ? T.cream : T.dim, fontWeight: strong || emphasis ? 700 : 500, minWidth: 0 }}>
         {label}
         {sub && <div style={{ fontSize: 11.5, color: T.dim, fontWeight: 500 }}>{sub}</div>}
         {isOver && !readOnly && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: T.amber }}>Overridden</span>}
@@ -44,7 +44,7 @@ function Row({ label, value, display, okey, overrides, onOverride, readOnly, str
           </>
         ) : (
           <>
-            <span style={{ fontFamily: FF.body, fontSize: strong ? 15 : 13.5, fontWeight: strong ? 800 : 600, color: T.cream, fontVariantNumeric: "tabular-nums" }}>{text}</span>
+            <span style={{ fontFamily: FF.body, fontSize: strong ? 15 : 13.5, fontWeight: strong || emphasis ? 800 : 600, color: T.cream, fontVariantNumeric: "tabular-nums" }}>{text}</span>
             {okey && !readOnly && <Btn small ariaLabel={`Override ${label}`} onClick={() => onOverride(okey, value)} title="Type your own figure">Override</Btn>}
           </>
         )}
@@ -69,13 +69,29 @@ export function QuoteSummary({ program, results: r, checks, overrides = {}, onOv
   const cashLabel = r.cashToClose < 0 ? "Cash to borrower" : "Cash to close";
   return (
     <div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
-        {[{ label: "Total monthly payment", v: r.monthlyPayment }, { label: cashLabel, v: Math.abs(r.cashToClose) }].map((b) => (
-          <div key={b.label} style={{ background: T.bg1, border: `1px solid ${T.line}`, borderRadius: 10, padding: "10px 12px" }}>
-            <div style={{ fontFamily: FF.body, fontSize: 12, color: T.dim, fontWeight: 600 }}>{b.label}</div>
-            <div style={{ fontFamily: FF.serif, fontSize: 30, color: T.cream, fontVariantNumeric: "tabular-nums" }}>{money(b.v)}</div>
+      <section aria-label="Total monthly payment" style={{ background: T.greenWash, border: `1.5px solid ${T.greenWashLine}`, borderRadius: 12, padding: "12px 14px", marginBottom: 12 }}>
+        <div style={{ fontFamily: FF.body, fontSize: 12, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: T.dim }}>Total monthly payment</div>
+        <div style={{ fontFamily: FF.serif, fontSize: 34, color: T.cream, fontVariantNumeric: "tabular-nums", lineHeight: 1.15, marginBottom: 6 }}>{money(r.monthlyPayment)}</div>
+        <Row label="Principal and interest" value={r.pi} okey="pi" {...p} emphasis />
+        {mi && <Row label={mi} value={r.monthlyMi} okey="monthlyMi" {...p} sub={r.miMonths ? `Year 1. Charged ${r.miMonths} months${r.miByYear && r.miByYear[1] && r.miByYear[1] !== r.monthlyMi ? `, year 2 ${money(r.miByYear[1])}` : ""}` : null} />}
+        <Row label="Homeowners insurance" value={r.insuranceMonthly} {...p} />
+        <Row label="Property taxes" value={r.taxMonthly} {...p} />
+        {r.hoaMonthly > 0 && <Row label="HOA dues" value={r.hoaMonthly} {...p} />}
+        <Row label="Total monthly payment" value={r.monthlyPayment} okey="monthlyPayment" {...p} strong />
+        {r.buydownSchedule && r.buydownSchedule.length > 0 && (
+          <div style={{ marginTop: 6, borderTop: `1px solid ${T.greenWashLine}`, paddingTop: 4 }}>
+            <div style={{ fontFamily: FF.body, fontSize: 11.5, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: T.dim, marginTop: 4 }}>With the buydown</div>
+            {r.buydownSchedule.map((y, i) => (
+              <Row key={y.year} label={i === r.buydownSchedule.length - 1 ? `Year ${y.year} and after (${pct(y.ratePct)})` : `Year ${y.year} (${pct(y.ratePct)})`} value={y.monthlyPayment} {...p}
+                sub={`Principal and interest ${money(y.pi)}`} />
+            ))}
           </div>
-        ))}
+        )}
+      </section>
+
+      <div style={{ background: T.bg1, border: `1px solid ${T.line}`, borderRadius: 10, padding: "10px 12px", marginBottom: 14 }}>
+        <div style={{ fontFamily: FF.body, fontSize: 12, color: T.dim, fontWeight: 600 }}>{cashLabel}</div>
+        <div style={{ fontFamily: FF.serif, fontSize: 28, color: T.cream, fontVariantNumeric: "tabular-nums" }}>{money(Math.abs(r.cashToClose))}</div>
       </div>
 
       <Block title="Loan">
@@ -84,18 +100,6 @@ export function QuoteSummary({ program, results: r, checks, overrides = {}, onOv
         {up && <Row label="Financed into the loan" value={r.upfrontMiFinanced} okey="upfrontMiFinanced" {...p} sub={r.upfrontMiCash ? `${money(r.upfrontMiCash)} paid in cash` : null} />}
         <Row label="Total loan amount" value={r.totalLoan} okey="totalLoan" {...p} strong />
         <Row label="APR" value={r.apr} okey="apr" kind="apr" {...p} strong />
-      </Block>
-
-      <Block title="Monthly payment">
-        <Row label="Principal and interest" value={r.pi} okey="pi" {...p} />
-        {mi && <Row label={mi} value={r.monthlyMi} okey="monthlyMi" {...p} sub={r.miMonths ? `Year 1. Charged ${r.miMonths} months${r.miByYear && r.miByYear[1] && r.miByYear[1] !== r.monthlyMi ? `, year 2 ${money(r.miByYear[1])}` : ""}` : null} />}
-        <Row label="Homeowners insurance" value={r.insuranceMonthly} {...p} />
-        <Row label="Property taxes" value={r.taxMonthly} {...p} />
-        {r.hoaMonthly > 0 && <Row label="HOA dues" value={r.hoaMonthly} {...p} />}
-        <Row label="Total monthly payment" value={r.monthlyPayment} okey="monthlyPayment" {...p} strong />
-        {r.buydownSchedule && r.buydownSchedule.map((y, i) => (
-          <Row key={y.year} label={i === r.buydownSchedule.length - 1 ? `Year ${y.year} on, ${pct(y.ratePct)}` : `With buydown, year ${y.year}, ${pct(y.ratePct)}`} value={y.monthlyPayment} {...p} />
-        ))}
       </Block>
 
       <Block title="Prepaids and escrow">

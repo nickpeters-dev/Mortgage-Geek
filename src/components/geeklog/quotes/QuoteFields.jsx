@@ -104,6 +104,17 @@ export function NumberField({ label, value, onChange, hint, style, min = 0, max 
   );
 }
 
+// Bare number input for table rows (months, days, percents), labelled by aria-label.
+export function NumberCell({ ariaLabel, value, onChange, min = 0, max = 1e9, integer = false, style }) {
+  const parse = (t) => {
+    if (String(t).trim() === "") return 0;
+    const n = Number(String(t).replace(/[%,\s]/g, ""));
+    if (!Number.isFinite(n) || n < min || n > max) return null;
+    return integer ? Math.round(n) : n;
+  };
+  return <NumericInput ariaLabel={ariaLabel} value={value} format={numFormat} parse={parse} onChange={onChange} style={style} />;
+}
+
 export function CheckField({ label, checked, onChange }) {
   const id = useId();
   return (
