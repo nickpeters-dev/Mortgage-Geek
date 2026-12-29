@@ -1,4 +1,4 @@
-# Quote Engine spec (engine version 1.3.0)
+# Quote Engine spec (engine version 1.4.0)
 
 The rules the Geek Log quote engine implements. The JS engine
 (src/components/geeklog/quotes/quoteEngine.js) and the independent Python
@@ -184,3 +184,41 @@ Lender credit (the worksheet's line 802b, "Origination Credit"):
 - Output lenderCredit (cents).
 
 Discount points (line G, 802e) and every other line are unchanged.
+
+## Changes in 1.4.0 (2026-12-29, owner decisions)
+
+Line L, seller-paid points and the most credit the costs allow. New input:
+
+| Field | Type | Meaning |
+|---|---|---|
+| pointsSellerPaid | boolean (default false) | the seller pays the discount points (line 802e) |
+
+Line L (as the owner's worksheet, where seller-paid fees and the seller
+credit add up to the seller's total):
+- sellerPaidFees = sum of fees marked sellerPaid, plus buydownCost when the
+  buydown is seller-paid (as in 1.2.0).
+- sellerPaidPoints = G when pointsSellerPaid and G > 0, else 0.
+- L = sellerCredit + sellerPaidFees + sellerPaidPoints. sellerCredit is now
+  the lump left over for other costs, not the seller's total.
+- The interested party limit applies to L, as before.
+
+APR: prepaidFinanceCharges uses G - sellerPaidPoints in place of G. Points the
+seller pays are not a finance charge (Reg Z 1026.4(c)(5)).
+
+Most credit the costs allow:
+- creditsCanPay = F + G - upfrontMiFinanced. The financed part of the upfront
+  fee is paid by the loan, not at closing.
+- otherCredits = lenderCredit + sum(customCredits). Earnest money is not
+  counted: it is the borrower's own money.
+- Blocking error when L + otherCredits > creditsCanPay.
+- maxSellerCredit = max(0, min(creditsCanPay - otherCredits, ipcLimit)
+  - sellerPaidFees - sellerPaidPoints), where ipcLimit is the interested
+  party limit above (VA: closingCostsSubtotal - buydownCost + 4% of price).
+- Output sellerPaidPoints, creditsCanPay, maxSellerCredit.
+
+Migration of the reference scenarios: each scenario's sellerCredit was the
+seller's total under 1.3.0. It is now entered as sellerCredit minus its
+seller-paid fees, so L and every other figure are unchanged, except
+fha_10pct_down_15yr: it has $300 of seller-paid fees and no seller credit,
+so under 1.4.0 its L is $300 (1.3.0 warned that the credit did not cover
+the seller-paid fees).

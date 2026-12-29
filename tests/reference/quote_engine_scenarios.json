@@ -1,5 +1,5 @@
 {
- "engineVersion": "1.3.0",
+ "engineVersion": "1.4.0",
  "scenarios": [
   {
    "id": "fixture1_fha",
@@ -151,7 +151,7 @@
       "line": "1313"
      }
     ],
-    "sellerCredit": 500000,
+    "sellerCredit": 375500,
     "lenderCredit": 0,
     "earnestMoney": 0,
     "customCredits": []
@@ -250,7 +250,7 @@
       "financeCharge": false
      }
     ],
-    "sellerCredit": 300000,
+    "sellerCredit": 270000,
     "lenderCredit": 50000,
     "earnestMoney": 500000,
     "customCredits": [
@@ -354,7 +354,7 @@
       "financeCharge": false
      }
     ],
-    "sellerCredit": 600000,
+    "sellerCredit": 570000,
     "lenderCredit": 0,
     "earnestMoney": 0,
     "customCredits": []
@@ -453,7 +453,7 @@
       "financeCharge": false
      }
     ],
-    "sellerCredit": 400000,
+    "sellerCredit": 370000,
     "lenderCredit": 0,
     "earnestMoney": 200000,
     "customCredits": []
@@ -552,7 +552,7 @@
       "financeCharge": false
      }
     ],
-    "sellerCredit": 400000,
+    "sellerCredit": 370000,
     "lenderCredit": 0,
     "earnestMoney": 0,
     "customCredits": []
@@ -807,7 +807,7 @@
       "line": "1313"
      }
     ],
-    "sellerCredit": 500000,
+    "sellerCredit": 375500,
     "lenderCredit": 0,
     "earnestMoney": 0,
     "customCredits": [],
@@ -908,7 +908,7 @@
       "financeCharge": false
      }
     ],
-    "sellerCredit": 600000,
+    "sellerCredit": 570000,
     "lenderCredit": 0,
     "earnestMoney": 0,
     "customCredits": [],
@@ -1009,7 +1009,7 @@
       "financeCharge": false
      }
     ],
-    "sellerCredit": 300000,
+    "sellerCredit": 270000,
     "lenderCredit": 50000,
     "earnestMoney": 500000,
     "customCredits": [
@@ -1172,7 +1172,7 @@
       "line": "1313"
      }
     ],
-    "sellerCredit": 500000,
+    "sellerCredit": 375500,
     "lenderCredit": 0,
     "earnestMoney": 0,
     "customCredits": [],
@@ -1330,7 +1330,7 @@
       "line": "1313"
      }
     ],
-    "sellerCredit": 500000,
+    "sellerCredit": 375500,
     "lenderCredit": 0,
     "earnestMoney": 0,
     "customCredits": [],
@@ -1432,7 +1432,7 @@
       "financeCharge": false
      }
     ],
-    "sellerCredit": 300000,
+    "sellerCredit": 270000,
     "lenderCredit": 150000,
     "earnestMoney": 500000,
     "customCredits": [
@@ -1444,6 +1444,112 @@
     "lenderCreditMode": "amount"
    },
    "note": "Conventional with points and a $1,500 lender credit typed in dollars (1.3.0)."
+  },
+  {
+   "id": "conventional_seller_points",
+   "inputs": {
+    "program": "Conventional",
+    "termYears": 30,
+    "ratePct": 6.25,
+    "salesPrice": 35000000,
+    "downPaymentPct": 10,
+    "pointsPct": 1.0,
+    "improvements": 0,
+    "land": 0,
+    "refinancePayoff": 0,
+    "debtsPaidOff": 0,
+    "otherNewLoans": 0,
+    "fhaAnnualMipPct": 0,
+    "convMiFactorPct": 0.32,
+    "vaUse": "first",
+    "vaExempt": false,
+    "financeUpfront": true,
+    "interestDays": 12,
+    "insuranceMonthly": 12000,
+    "taxMonthly": 30000,
+    "hoaMonthly": 0,
+    "insurancePrepaidMonths": 12,
+    "insuranceReserveMonths": 3,
+    "taxPrepaidMonths": 0,
+    "taxReserveMonths": 4,
+    "aggregateAdjustment": -24000,
+    "fees": [
+     {
+      "name": "Origination charge",
+      "section": "800",
+      "amount": 125000,
+      "sellerPaid": false,
+      "financeCharge": true
+     },
+     {
+      "name": "Underwriting",
+      "section": "800",
+      "amount": 89500,
+      "sellerPaid": false,
+      "financeCharge": true
+     },
+     {
+      "name": "Appraisal",
+      "section": "800",
+      "amount": 60000,
+      "sellerPaid": false,
+      "financeCharge": false
+     },
+     {
+      "name": "Credit report",
+      "section": "800",
+      "amount": 6500,
+      "sellerPaid": false,
+      "financeCharge": true
+     },
+     {
+      "name": "Settlement or closing",
+      "section": "1100",
+      "amount": 45000,
+      "sellerPaid": false,
+      "financeCharge": true
+     },
+     {
+      "name": "Lender's title",
+      "section": "1100",
+      "amount": 110000,
+      "sellerPaid": false,
+      "financeCharge": false
+     },
+     {
+      "name": "Owner's title",
+      "section": "1100",
+      "amount": 30000,
+      "sellerPaid": true,
+      "financeCharge": false
+     },
+     {
+      "name": "Recording",
+      "section": "1200",
+      "amount": 17500,
+      "sellerPaid": false,
+      "financeCharge": false
+     },
+     {
+      "name": "State tax/stamps",
+      "section": "1200",
+      "amount": 150000,
+      "sellerPaid": false,
+      "financeCharge": false
+     }
+    ],
+    "sellerCredit": 270000,
+    "lenderCredit": 50000,
+    "earnestMoney": 500000,
+    "customCredits": [
+     {
+      "name": "Builder credit",
+      "amount": 25000
+     }
+    ],
+    "pointsSellerPaid": true
+   },
+   "note": "Conventional with 1% discount points paid by the seller (1.4.0): in line L, not in the APR."
   }
  ]
 }

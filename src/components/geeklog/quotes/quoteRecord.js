@@ -18,12 +18,12 @@ import { downPaymentOf } from "./quoteMath.js";
 export const TEMPLATE_INPUT_KEYS = [
   "program", "termYears", "downPaymentPct", "fhaAnnualMipPct", "convMiFactorPct", "vaUse", "vaExempt",
   "financeUpfront", "insurancePrepaidMonths", "insuranceReserveMonths", "taxPrepaidMonths", "taxReserveMonths",
-  "fees", "sellerCredit", "lenderCredit", "lenderCreditMode", "lenderCreditPct", "earnestMoney", "customCredits", "buydown", "buydownPaidBy",
+  "fees", "sellerCredit", "lenderCredit", "lenderCreditMode", "lenderCreditPct", "earnestMoney", "customCredits", "buydown", "buydownPaidBy", "sellerCreditBasis",
 ];
 
 export const QUOTE_INPUT_KEYS = [
   ...TEMPLATE_INPUT_KEYS,
-  "ratePct", "salesPrice", "pointsPct", "improvements", "land", "refinancePayoff", "debtsPaidOff",
+  "ratePct", "salesPrice", "pointsPct", "pointsSellerPaid", "improvements", "land", "refinancePayoff", "debtsPaidOff",
   "otherNewLoans", "interestDays", "insuranceMonthly", "taxMonthly", "hoaMonthly", "aggregateAdjustment",
   "downPaymentMode", "downPaymentAmount",
 ];
@@ -34,7 +34,7 @@ export const RESULT_KEYS = [
   "monthlyPayment", "perDiem", "interestDays", "prepaidInterest", "insurancePrepaid", "insuranceReserve",
   "taxPrepaid", "taxReserve", "aggregateAdjustment", "prepaidsSubtotal", "closingCostsSubtotal",
   "sectionSubtotals", "sellerPaidFees", "lines", "cashToClose", "prepaidFinanceCharges", "amountFinanced", "apr",
-  "buydownCost", "lenderCredit", "lenderCreditPct", "buydownLine", "buydownSellerCredit", "buydownSchedule",
+  "buydownCost", "lenderCredit", "lenderCreditPct", "sellerPaidPoints", "creditsCanPay", "maxSellerCredit", "buydownLine", "buydownSellerCredit", "buydownSchedule",
 ];
 
 let seq = 0;
@@ -42,12 +42,12 @@ export const newRowId = (prefix) => `${prefix}-${Date.now().toString(36)}${(seq+
 
 export function defaultInputs() {
   return {
-    program: "FHA", termYears: 30, ratePct: 0, salesPrice: 0, downPaymentPct: 3.5, downPaymentMode: "pct", downPaymentAmount: 0, pointsPct: 0,
+    program: "FHA", termYears: 30, ratePct: 0, salesPrice: 0, downPaymentPct: 3.5, downPaymentMode: "pct", downPaymentAmount: 0, pointsPct: 0, pointsSellerPaid: false,
     improvements: 0, land: 0, refinancePayoff: 0, debtsPaidOff: 0, otherNewLoans: 0,
     fhaAnnualMipPct: 0.55, convMiFactorPct: 0, vaUse: "first", vaExempt: false, financeUpfront: true,
     interestDays: 15, insuranceMonthly: 0, taxMonthly: 0, hoaMonthly: 0,
     insurancePrepaidMonths: 12, insuranceReserveMonths: 3, taxPrepaidMonths: 0, taxReserveMonths: 3,
-    aggregateAdjustment: 0, fees: [], sellerCredit: 0, lenderCredit: 0, lenderCreditMode: "amount", lenderCreditPct: 0, earnestMoney: 0, customCredits: [],
+    aggregateAdjustment: 0, fees: [], sellerCredit: 0, lenderCredit: 0, lenderCreditMode: "amount", lenderCreditPct: 0, sellerCreditBasis: "lump", earnestMoney: 0, customCredits: [],
     buydown: "none", buydownPaidBy: "seller",
   };
 }
@@ -120,8 +120,19 @@ export function buildTemplatePayload(name, draft) {
 // stay marked; dates reset to today. Monthly amounts, interest days and tax
 // months stay as saved (auto off); formula fees still follow the price.
 // Name and street are never in a record.
+// Before engine 1.4.0 the seller credit was the seller's total, seller-paid
+// fees included. Since 1.4.0 it is the lump left over (line L adds the
+// seller-paid fees to it), marked sellerCreditBasis "lump". An older quote or
+// template opened as a draft has its seller-paid fees taken off, so line L
+// stays the seller's total.
+export function migrateSellerCredit(inputs) {
+  if (!inputs || inputs.sellerCreditBasis === "lump") return inputs;
+  const paid = (Array.isArray(inputs.fees) ? inputs.fees : []).filter((f) => f.sellerPaid).reduce((t, f) => t + (Math.round(Number(f.amount)) || 0), 0);
+  return { ...inputs, sellerCredit: Math.max(0, (Math.round(Number(inputs.sellerCredit)) || 0) - paid), sellerCreditBasis: "lump" };
+}
+
 export function draftFromQuote(quote, todayIso) {
-  const opt = quote.options[0];
+  const opt = { ...quote.options[0], inputs: migrateSellerCredit(quote.options[0].inputs) };
   return {
     location: { city: "", state: "", zip: "", county: "", ...quote.location },
     quoteDate: todayIso,
@@ -143,7 +154,7 @@ export function draftFromTemplate(template, todayIso) {
   return {
     ...d,
     location: { ...d.location, ...pick(template.location, ["state", "county"]) },
-    inputs: { ...d.inputs, ...cleanInputs(template.inputs, TEMPLATE_INPUT_KEYS) },
+    inputs: { ...d.inputs, ...cleanInputs(migrateSellerCredit(template.inputs), TEMPLATE_INPUT_KEYS) },
   };
 }
 

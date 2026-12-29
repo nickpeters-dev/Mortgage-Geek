@@ -2,7 +2,7 @@
 Independent Python reference for the Geek Log quote engine, written to
 tests/reference/quote_engine_expected.json.
 
-Written from tests/reference/quote_engine_spec.md only (engine version 1.3.0).
+Written from tests/reference/quote_engine_spec.md only (engine version 1.4.0).
 It does not read or import the JavaScript engine
 (src/components/geeklog/quotes/quoteEngine.js); the two are meant to agree
 because they follow the same written rules, not because one copies the other.
@@ -28,7 +28,7 @@ getcontext().prec = 50
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCENARIOS = os.path.join(HERE, "quote_engine_scenarios.json")
 EXPECTED = os.path.join(HERE, "quote_engine_expected.json")
-ENGINE_VERSION = "1.3.0"
+ENGINE_VERSION = "1.4.0"
 
 HUNDRED = D(100)
 TWELVE = D(12)
@@ -200,7 +200,10 @@ def compute(inp):
     I = total_loan
     J = int(inp["otherNewLoans"])
     K = I + J
-    L = int(inp["sellerCredit"]) + (0 if buyer_paid else buydown_cost)
+    # 1.4.0: L is everything the seller pays
+    seller_paid_fees = sum(int(f["amount"]) for f in inp["fees"] if f["sellerPaid"]) + (0 if buyer_paid else buydown_cost)
+    seller_points = G if inp.get("pointsSellerPaid") and G > 0 else 0
+    L = int(inp["sellerCredit"]) + seller_paid_fees + seller_points
     # 1.3.0: the lender credit may be typed as a percent of the total loan
     if inp.get("lenderCreditMode") == "pct":
         lender_credit = rnd(D(total_loan) * D(str(inp.get("lenderCreditPct", 0))) / HUNDRED)
@@ -214,7 +217,7 @@ def compute(inp):
     monthly_payment = pi + monthly_mi + ins_m + tax_m + hoa_m
 
     # 17
-    pfc = upfront + prepaid_interest + G + sum(
+    pfc = upfront + prepaid_interest + (G - seller_points) + sum(
         int(f["amount"]) for f in inp["fees"] if f["financeCharge"] and not f["sellerPaid"]
     )
     stream = [pi + m for m in mi]
@@ -223,6 +226,21 @@ def compute(inp):
         for k in range(len(steps) * 12):
             stream[k] = year_pi[k // 12] + mi[k]
     amount_financed = total_loan - pfc
+
+    # 1.4.0: the most credit the costs and the interested party limit allow
+    credits_can_pay = F + G - upfront_fin
+    other_credits = lender_credit + sum(int(c["amount"]) for c in inp["customCredits"])
+    if program == "Conventional":
+        ltv = D(base_loan) / D(sales)
+        ipc_pct = 3 if ltv > D("0.90") else 6 if ltv > D("0.75") else 9
+    elif program == "VA":
+        ipc_pct = 4
+    else:
+        ipc_pct = 6
+    ipc_limit = (sales * ipc_pct) // 100
+    if program == "VA":
+        ipc_limit += closing - buydown_cost
+    max_seller_credit = max(0, min(credits_can_pay - other_credits, ipc_limit) - seller_paid_fees - seller_points)
     apr = solve_apr(amount_financed, stream)
 
     return {
@@ -253,6 +271,9 @@ def compute(inp):
         "apr": float(apr),
         "buydownCost": buydown_cost,
         "lenderCredit": lender_credit,
+        "sellerPaidPoints": seller_points,
+        "creditsCanPay": credits_can_pay,
+        "maxSellerCredit": max_seller_credit,
     }
 
 

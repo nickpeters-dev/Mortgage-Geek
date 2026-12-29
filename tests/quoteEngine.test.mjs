@@ -47,7 +47,7 @@ const COMPARE = [
   "baseLoan", "upfrontMi", "upfrontMiFinanced", "upfrontMiCash", "totalLoan", "pi", "monthlyMi", "miMonths",
   "monthlyPayment", "perDiem", "prepaidInterest", "insurancePrepaid", "insuranceReserve", "taxPrepaid",
   "taxReserve", "aggregateAdjustment", "prepaidsSubtotal", "closingCostsSubtotal", "cashToClose",
-  "prepaidFinanceCharges", "amountFinanced", "buydownCost", "lenderCredit",
+  "prepaidFinanceCharges", "amountFinanced", "buydownCost", "lenderCredit", "sellerPaidPoints", "creditsCanPay", "maxSellerCredit",
 ];
 
 for (const s of scen.scenarios) {
@@ -87,20 +87,58 @@ test("an override flows downstream and keeps the summary consistent", () => {
   assert.equal(checks.canSave, true);
 });
 
-test("seller-paid fees never reduce cash to close a second time", () => {
+test("a seller-paid fee is counted once: in F as a cost, in L as the seller's credit for it (1.4.0)", () => {
   const i = byId.fixture1_fha;
   const flipped = { ...i, fees: i.fees.map((f) => ({ ...f, sellerPaid: false })) };
-  assert.equal(computeQuote(i, {}, ctx).results.cashToClose, computeQuote(flipped, {}, ctx).results.cashToClose);
+  const a = computeQuote(i, {}, ctx).results;
+  const b = computeQuote(flipped, {}, ctx).results;
+  assert.equal(a.lines.F, b.lines.F);
+  assert.equal(a.lines.L, b.lines.L + 124500);
+  assert.equal(a.cashToClose, b.cashToClose - 124500);
 });
 
-test("warnings: seller credit under seller-paid fees, over the costs it can pay", () => {
+// Engine 1.4.0 (owner, 2026-12-29). Figures worked by hand from the spec.
+test("line L adds seller-paid fees to the seller credit, as the worksheet", () => {
+  // Fixture 1: $3,755 seller credit + $1,245 seller-paid fees = $5,000.
+  const r = computeQuote(byId.fixture1_fha, {}, ctx).results;
+  assert.equal(byId.fixture1_fha.sellerCredit, 375500);
+  assert.equal(r.sellerPaidFees, 124500);
+  assert.equal(r.lines.L, 500000);
+});
+
+test("credits over what the costs can pay at closing block; the financed upfront fee does not count", () => {
+  // Fixture 1: F $18,994.61 + G $0 - financed MIP $7,008.00 = $11,986.61.
+  // Less $1,245 of seller-paid fees leaves a $10,741.61 lump at most.
   const i = byId.fixture1_fha;
-  const low = computeQuote({ ...i, sellerCredit: 100000 }, {}, ctx).checks;
-  assert.ok(low.warnings.some((w) => w.includes("less than the fees marked seller-paid")));
-  assert.equal(low.canSave, true, "warnings do not block");
-  // VA (no IPC block) with a credit far above the costs: the cost warning only.
-  const va = computeQuote({ ...byId.va_financed_fee, sellerCredit: 5000000 }, {}, ctx).checks;
-  assert.ok(va.warnings.some((w) => w.includes("more than the costs")));
+  const r = computeQuote(i, {}, ctx).results;
+  assert.equal(r.creditsCanPay, 1198661);
+  assert.equal(r.maxSellerCredit, 1074161);
+  const at = computeQuote({ ...i, sellerCredit: 1074161 }, {}, ctx).checks;
+  assert.equal(at.canSave, true);
+  const over = computeQuote({ ...i, sellerCredit: 1074162 }, {}, ctx).checks;
+  assert.equal(over.canSave, false);
+  assert.ok(over.errors.some((e) => e.includes("more than the costs they can pay at closing ($11,986.61)")));
+  // A lender credit uses up room too.
+  assert.equal(computeQuote({ ...i, lenderCredit: 100000 }, {}, ctx).results.maxSellerCredit, 974161);
+});
+
+test("max seller credit is held to the IPC limit when the costs would allow more", () => {
+  // FHA 3-2-1 buyer-paid: costs allow $29,223.77, the FHA limit on $415,000 is
+  // $24,900.00, less $1,245 seller-paid fees: $23,655.00.
+  const r = computeQuote(byId.fha_321_buyer, {}, ctx).results;
+  assert.equal(r.creditsCanPay, 2922377);
+  assert.equal(r.maxSellerCredit, 2365500);
+});
+
+test("seller-paid points go in line L and out of the APR", () => {
+  // 1% of $315,000 = $3,150.00 (Reg Z 1026.4(c)(5): seller's points are not a finance charge).
+  const base = computeQuote(byId.conventional_mi_points, {}, ctx).results;
+  const sp = computeQuote({ ...byId.conventional_mi_points, pointsSellerPaid: true }, {}, ctx).results;
+  assert.equal(sp.sellerPaidPoints, 315000);
+  assert.equal(sp.lines.L, base.lines.L + 315000);
+  assert.equal(sp.prepaidFinanceCharges, base.prepaidFinanceCharges - 315000);
+  assert.equal(sp.cashToClose, base.cashToClose - 315000);
+  assert.ok(sp.apr < base.apr);
 });
 
 // IPC limits, from the Seller Concessions deep dive (SellerConcessionsGrid.jsx):
@@ -109,11 +147,12 @@ test("warnings: seller credit under seller-paid fees, over the costs it can pay"
 // blocks Save and Print (owner, 2026-12-27), except VA, which warns.
 test("IPC: over the limit blocks FHA, USDA and Conventional; at the limit is fine", () => {
   const i = byId.fixture1_fha; // price $415,000: 6% = $24,900
-  const at = computeQuote({ ...i, sellerCredit: 2490000 }, {}, ctx);
+  // Line L is the seller credit plus Fixture 1's $1,245 of seller-paid fees.
+  const at = computeQuote({ ...i, sellerCredit: 2490000 - 124500 }, {}, ctx);
   assert.equal(at.limits.ipc.limit, 2490000);
   assert.equal(at.limits.ipc.pct, 6);
   assert.ok(!at.checks.errors.some((e) => e.includes("IPC")));
-  const over = computeQuote({ ...i, sellerCredit: 2490001 }, {}, ctx);
+  const over = computeQuote({ ...i, sellerCredit: 2490001 - 124500 }, {}, ctx);
   assert.ok(over.checks.errors.some((e) => e.includes("IPC limit of $24,900.00")));
   assert.equal(over.checks.canSave, false);
   assert.equal(over.limits.ipc.over, true);
@@ -127,7 +166,8 @@ test("IPC: over the limit blocks FHA, USDA and Conventional; at the limit is fin
   assert.equal(conv(15, 0).limits.ipc.limit, 2400000);
   assert.equal(conv(30, 0).limits.ipc.limit, 3600000);
   assert.equal(conv(5, 1200001).checks.canSave, false);
-  assert.equal(conv(30, 3600000).checks.errors.some((e) => e.includes("IPC")), false);
+  // The scenario has $300 of seller-paid fees, also in line L.
+  assert.equal(conv(30, 3600000 - 30000).checks.errors.some((e) => e.includes("IPC")), false);
 });
 
 test("IPC: VA over its estimated limit warns but does not block", () => {
@@ -199,7 +239,7 @@ test("buydown: seller-paid counts toward the IPC limit, buyer-paid does not", ()
   assert.ok(seller.checks.errors.some((e) => e.includes("IPC limit of $24,900.00")));
   const buyer = computeQuote({ ...byId.fixture1_fha, sellerCredit: 800000, buydown: "3-2-1", buydownPaidBy: "buyer" }, {}, ctx);
   assert.equal(buyer.limits.ipc.over, false);
-  assert.equal(buyer.results.lines.L, 800000);
+  assert.equal(buyer.results.lines.L, 800000 + 124500);
   // Buyer-paid adds the cost to cash to close.
   assert.equal(buyer.results.cashToClose, computeQuote({ ...byId.fixture1_fha, sellerCredit: 800000 }, {}, ctx).results.cashToClose + 1723716);
 });

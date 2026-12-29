@@ -135,9 +135,13 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
   const Hparts = A + B + C + D + E + F + G;
   const H = ov("H", Hparts);
   const K = ov("K", I + J);
-  // A seller-paid buydown is a seller credit of the same amount, so it counts
-  // toward the IPC limit and leaves cash to close unchanged.
-  const L = int(inputs.sellerCredit) + buydownSellerCredit;
+  // Line L (1.4.0, as the owner's worksheet): everything the seller pays.
+  // Seller-paid fees, a seller-paid buydown and seller-paid points, plus the
+  // seller credit, which is the lump left over for other costs. All of it
+  // counts toward the IPC limit.
+  const sellerPaidPoints = inputs.pointsSellerPaid && G > 0 ? G : 0;
+  const sellerPaidItems = sellerPaidFees + sellerPaidPoints;
+  const L = int(inputs.sellerCredit) + sellerPaidItems;
   const customCredits = Array.isArray(inputs.customCredits) ? inputs.customCredits : [];
   // The lender credit (line 802b) is a credit in M, as on the worksheet. It
   // does not change the APR.
@@ -163,7 +167,8 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
   // it, which gives the composite APR (comment 4).
   const financeChargeFees = sum(fees.filter((f) => f.financeCharge && !f.sellerPaid).map((f) => int(f.amount)));
   const buyerBuydown = bd && buydownPaidBy === "buyer";
-  const prepaidFinanceCharges = upfrontMi + prepaidInterest + G + financeChargeFees + (buyerBuydown ? buydownCost : 0);
+  // Seller-paid points are not a finance charge (Reg Z 1026.4(c)(5)).
+  const prepaidFinanceCharges = upfrontMi + prepaidInterest + (G - sellerPaidPoints) + financeChargeFees + (buyerBuydown ? buydownCost : 0);
   const amountFinanced = totalLoan - prepaidFinanceCharges;
   const stream = miByMonth.map((m, k) => (buyerBuydown && k < buydownYears.length * 12 ? buydownYears[Math.floor(k / 12)].pi : pi) + m);
   const computedApr = ratePct > 0 && totalLoan > 0 ? aprFromStream(amountFinanced, stream) : null;
@@ -204,9 +209,15 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
     if (ipc.blocks) errors.push(msg);
     else warnings.push(`${msg} The VA limit is an estimate: check what counts as normal closing costs.`);
   }
-  if (L < sellerPaidFees) warnings.push(`Seller credit (${money(L)}) is less than the fees marked seller-paid (${money(sellerPaidFees)}).`);
-  const costCredits = L + lenderCredit + sum(customCredits.map((c) => int(c.amount)));
-  if (costCredits > F + G) warnings.push(`Seller, lender and other credits (${money(costCredits)}) are more than the costs they can pay (${money(F + G)}).`);
+  // Credits can pay closing costs, prepaids and points, but not the part of the
+  // upfront fee financed into the loan: that is not paid at closing. More
+  // credit than that blocks Save and Print. maxSellerCredit is the largest
+  // seller credit (the lump) the costs and the IPC limit allow.
+  const otherCredits = lenderCredit + sum(customCredits.map((c) => int(c.amount)));
+  const creditsCanPay = F + G - upfrontMiFinanced;
+  const costCredits = L + otherCredits;
+  if (costCredits > creditsCanPay) errors.push(`Seller, lender and other credits (${money(costCredits)}) are more than the costs they can pay at closing (${money(creditsCanPay)}). Use Max seller credit.`);
+  const maxSellerCredit = Math.max(0, Math.min(creditsCanPay - otherCredits, sellerCreditLimit) - sellerPaidItems);
 
   const results = {
     baseLoan, downPayment: A - baseLoan, upfrontPct, upfrontMi, upfrontMiFinanced, upfrontMiCash, totalLoan,
@@ -214,7 +225,7 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
     perDiem, interestDays, prepaidInterest, insurancePrepaid, insuranceReserve, taxPrepaid, taxReserve,
     aggregateAdjustment, prepaidsSubtotal, closingCostsSubtotal, sectionSubtotals, sellerPaidFees,
     lines, cashToClose, prepaidFinanceCharges, amountFinanced, apr,
-    buydownCost, lenderCredit, lenderCreditPct,
+    buydownCost, lenderCredit, lenderCreditPct, sellerPaidPoints, creditsCanPay, maxSellerCredit,
     ...(bd ? { buydownLine, buydownSellerCredit, buydownSchedule } : {}),
   };
   const limits = { ipc: { ...ipc, limit: sellerCreditLimit, over: L > sellerCreditLimit } };
