@@ -126,12 +126,12 @@ async function enterFixture1(page: Page) {
   await expect(f("Annual MIP (%)")).toHaveValue("0.55");
   await f("Insurance per month").fill("80");
   await f("Taxes per month").fill("250.01");
-  await f("HOA per month").fill("35");
+  await f("HOA dues per month").fill("35");
   await f("Days of interest").fill("31");
-  await f("Insurance premium (months)").fill("12");
-  await f("Insurance reserve (months)").fill("3");
-  await f("Taxes prepaid (months)").fill("0");
-  await f("Tax reserve (months)").fill("8");
+  await f("Insurance premium months").fill("12");
+  await f("Insurance reserve months").fill("3");
+  await f("Taxes prepaid months").fill("0");
+  await f("Tax reserve months").fill("8");
   // Fixture 1 has its own fees: clear the Cash to Close defaults first.
   const removeBtns = page.getByRole("button", { name: "Remove" });
   while (await removeBtns.count()) await removeBtns.first().click();
@@ -446,5 +446,82 @@ test("Down payment in dollars, a seller-paid 2-1 buydown, collapsible fee sectio
   const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
   expect(pdfPages(pdf), "Legal printout pages").toBe(1);
   if (process.env.QUOTE_PDF_OUT) (await import("node:fs")).writeFileSync(process.env.QUOTE_PDF_OUT.replace(/\.pdf$/, "-buydown.pdf"), pdf);
+  await page.emulateMedia({ media: "screen" });
+});
+
+test("Lender credit in % or $, line 802 boxed and always printed, prepaids in the fee sections, payment card", async ({ page }) => {
+  test.setTimeout(120_000);
+  await mockGeekLog(page);
+  await openQuotes(page);
+  await page.getByRole("button", { name: "New Quote" }).click();
+  await page.getByRole("menuitem", { name: "Start blank" }).click();
+  const f = (label: string) => page.getByLabel(label, { exact: true });
+  await f("Rate (%)").fill("6.5");
+  await f("Sales price").fill("400000");
+  await f("Earnest money").click();
+
+  // FHA, 3.5% down: base loan $386,000, upfront MIP 1.75% $6,755, total loan $392,755.
+  // 0.5% of that is $1,963.775, rounded half away to $1,963.78.
+  const box = page.getByRole("group", { name: "802. Your credit or points" });
+  await expect(box).toBeVisible();
+  await f("Lender credit (%)").fill("0.5");
+  await f("Earnest money").click();
+  await expect(f("Lender credit ($)")).toHaveValue("1963.78");
+  // $1,000 of $392,755 is 0.2546...%, shown to 3 decimals, and stays fixed when the price moves.
+  await f("Lender credit ($)").fill("1000");
+  await f("Earnest money").click();
+  await expect(f("Lender credit (%)")).toHaveValue("0.255");
+  await f("Sales price").fill("500000");
+  await f("Earnest money").click();
+  await expect(f("Lender credit ($)")).toHaveValue("1000.00");
+  await expect(f("Discount points ($)")).toHaveText("$0.00");
+
+  // 900 and 1000 are fee sections now, each collapsible with a subtotal.
+  const s900 = "900. Items required by lender to be paid in advance";
+  const s1000 = "1000. Reserves deposited with lender";
+  await expect(page.getByLabel(`Subtotal, ${s900}`)).toHaveText(/^\$[\d,]+\.\d\d$/);
+  await expect(page.getByLabel(`Subtotal, ${s1000}`)).toHaveText(/^\$[\d,]+\.\d\d$/);
+  await expect(page.locator("#fees-900").getByLabel("Days of interest", { exact: true })).toBeVisible();
+  await expect(page.locator("#fees-1000").getByLabel("Tax reserve months", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: `Collapse ${s900}` }).click();
+  await expect(page.locator("#fees-900").getByLabel("Days of interest", { exact: true })).toBeHidden();
+  await page.getByRole("button", { name: `Expand ${s900}` }).click();
+
+  // The payment card stacks its parts, P&I first.
+  const card = page.getByRole("region", { name: "Total monthly payment" });
+  await expect(card.getByText("Principal and interest", { exact: true })).toBeVisible();
+  await expect(card.getByText("Property taxes", { exact: true })).toBeVisible();
+
+  await page.getByRole("group", { name: "Temporary buydown" }).getByRole("button", { name: "2-1", exact: true }).click();
+  // Optional screenshots of the editor for review (QUOTE_SHOTS=folder).
+  if (process.env.QUOTE_SHOTS) {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.screenshot({ path: `${process.env.QUOTE_SHOTS}/editor-top.png` });
+    await page.getByRole("group", { name: "802. Your credit or points" }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.QUOTE_SHOTS}/editor-802.png` });
+    await page.locator("#fees-900").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.QUOTE_SHOTS}/editor-900.png` });
+  }
+  await page.getByRole("button", { name: "Save and Print" }).click();
+  await expect(page.getByRole("heading", { name: /Quote Q-0001/ })).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  const printRoot = page.locator(".mgq-print-root");
+  const line802 = printRoot.getByTestId("line-802");
+  await expect(line802).toBeVisible();
+  await expect(line802).toContainText("Your credit or points");
+  // $1,000 of the new $490,943.75 loan is 0.2037%: the dollars stayed, the percent followed.
+  await expect(line802).toContainText("(b) Origination credit 0.204%");
+  await expect(line802).toContainText("(e) Discount points 0.000%");
+  await expect(line802).toContainText("$0.00");
+  await expect(printRoot.getByText("Lender credit (line 802b)")).toBeVisible();
+  await expect(printRoot.getByText(/note rate/)).toHaveCount(0);
+  await expect(printRoot.getByText("Total monthly payment", { exact: true })).toBeVisible();
+  // The disclosure box is about 25% shorter than before (83px), the first line still 12pt.
+  const boxHeight = await printRoot.getByTestId("disclosure-box").evaluate((el) => el.getBoundingClientRect().height);
+  expect(boxHeight).toBeLessThan(83 * 0.8);
+  expect(await printRoot.getByText(/^YOUR ACTUAL RATE/).evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  expect(pdfPages(pdf), "Legal printout pages").toBe(1);
+  if (process.env.QUOTE_PDF_OUT) (await import("node:fs")).writeFileSync(process.env.QUOTE_PDF_OUT.replace(/\.pdf$/, "-802.pdf"), pdf);
   await page.emulateMedia({ media: "screen" });
 });
