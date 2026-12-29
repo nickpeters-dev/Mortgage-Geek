@@ -46,6 +46,10 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
   const [error, setError] = useState("");
   // Collapsed fee sections. Screen only: nothing collapsed by default, never saved.
   const [collapsed, setCollapsed] = useState({});
+  // Seller-paid items (fees, buydown, points) already taken off the seller
+  // credit lump. Set when the editor opens and on each Max seller credit
+  // click; a change since then lights the button. Screen only, never saved.
+  const [sellerPaidApplied, setSellerPaidApplied] = useState(null);
 
   const inp = draft.inputs;
   const setInput = (k, v) => setDraft((d) => ({ ...d, inputs: { ...d.inputs, [k]: v } }));
@@ -142,6 +146,27 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
   const bd = BUYDOWNS[inp.buydown] || null;
   const r = calc.results;
   const toggle = (id) => setCollapsed((c) => ({ ...c, [id]: !c[id] }));
+  // Max seller credit (one button, two jobs): take seller-paid items marked
+  // since the last click off the lump, so the seller's total stays the same,
+  // and hold the lump to the most the costs and the IPC limit allow.
+  const sellerPaidNow = (r.sellerPaidFees || 0) + (r.sellerPaidPoints || 0);
+  useEffect(() => { if (sellerPaidApplied === null) setSellerPaidApplied(sellerPaidNow); }, [sellerPaidApplied, sellerPaidNow]);
+  const paidDelta = sellerPaidApplied === null ? 0 : sellerPaidNow - sellerPaidApplied;
+  const lump = int0(inp.sellerCredit);
+  const overMax = lump > r.maxSellerCredit;
+  const maxNeeded = overMax || (paidDelta > 0 && lump > 0) || paidDelta < 0;
+  const maxTarget = Math.max(0, Math.min(lump - paidDelta, r.maxSellerCredit));
+  const applyMaxSellerCredit = () => {
+    setInput("sellerCredit", maxNeeded ? maxTarget : r.maxSellerCredit);
+    setSellerPaidApplied(sellerPaidNow);
+  };
+  const maxWhy = paidDelta > 0 && lump > 0
+    ? `Seller-paid items changed by ${money(paidDelta)}. Click Max seller credit to take them off the seller credit (${money(maxTarget)}), so the seller's total stays the same.`
+    : paidDelta < 0
+      ? `Seller-paid items went down by ${money(-paidDelta)}. Click Max seller credit to put them back on the seller credit (${money(maxTarget)}).`
+      : overMax
+        ? `Too much credit: the most the seller credit can be is ${money(r.maxSellerCredit)} (closing costs, prepaids and points the credits can pay, and the IPC limit). Click Max seller credit.`
+        : `Most allowed: ${money(r.maxSellerCredit)}. The button sets the seller credit to it. Line L adds seller-paid fees, buydown and points to the seller credit.`;
   // Lender credit (802b): two linked fields, as the down payment.
   const lcPctShown = Math.round((r.lenderCreditPct || 0) * 1000) / 1000;
   const setLenderCreditPct = (v) => setDraft((d) => ({ ...d, inputs: { ...d.inputs, lenderCreditMode: "pct", lenderCreditPct: v } }));
@@ -306,24 +331,28 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
               {s.id === "800" && (
                 <div role="group" aria-label="802. Your credit or points" style={pointsBox}>
                   <div style={{ fontFamily: FF.body, fontSize: 13, fontWeight: 800, color: T.cream, marginBottom: 8 }}>802. Your credit or points</div>
-                  <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 110px 150px", gap: 6, alignItems: "center" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 110px 150px 82px", gap: 6, alignItems: "center" }}>
                     <div aria-hidden="true" />
                     <div aria-hidden="true" style={pointsHead}>Percent</div>
                     <div aria-hidden="true" style={pointsHead}>Amount</div>
+                    <div aria-hidden="true" style={{ ...pointsHead, textAlign: "center" }}>{isTemplate ? "" : "Seller-paid"}</div>
                     <div style={pointsLabel}>(b) Origination credit</div>
                     <NumberCell ariaLabel="Lender credit (%)" value={lcPctShown} max={10} onChange={setLenderCreditPct} />
                     <MoneyCell ariaLabel="Lender credit ($)" cents={r.lenderCredit} onChange={setLenderCreditAmount} />
+                    <div aria-hidden="true" />
                     {!isTemplate && (
                       <>
                         <div style={pointsLabel}>(e) Discount points</div>
                         <NumberCell ariaLabel="Discount points (%)" value={inp.pointsPct} min={-10} max={10} onChange={(v) => setInput("pointsPct", v)} />
                         <div aria-label="Discount points ($)" style={{ ...fieldStyle, textAlign: "right", color: T.dim, fontVariantNumeric: "tabular-nums" }}>{money(r.lines.G)}</div>
+                        <input aria-label="Discount points seller-paid" type="checkbox" checked={!!inp.pointsSellerPaid} onChange={(e) => setInput("pointsSellerPaid", e.target.checked)}
+                          style={{ width: 16, height: 16, accentColor: T.green, justifySelf: "center" }} />
                       </>
                     )}
                   </div>
                   <div style={hintStyle}>
                     Percent of the loan amount. Type either box; the {inp.lenderCreditMode === "pct" ? "percent" : "dollar amount"} you typed stays fixed.
-                    {!isTemplate && " The credit goes on line M and the points on line G, not in this section's subtotal."}
+                    {!isTemplate && " The credit goes on line M and the points on line G, not in this section's subtotal. Seller-paid points also go in line L and are left out of the APR."}
                   </div>
                 </div>
               )}
@@ -362,10 +391,26 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
 
       <Section title="Credits">
         {!isTemplate && <IpcBox program={inp.program} ipc={calc.limits.ipc} sellerCredit={r.lines.L} buydown={r.buydownSellerCredit || 0} />}
-        <div style={grid(3)}>
-          <MoneyField label="L. Seller credit (one total)" cents={inp.sellerCredit} onChange={(v) => setInput("sellerCredit", v)} />
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto minmax(0,1fr)", gap: 10, alignItems: "start" }}>
+          <MoneyField label="Seller credit (other costs)" cents={inp.sellerCredit} onChange={(v) => setInput("sellerCredit", v)} />
+          {!isTemplate && (
+            <div style={{ paddingTop: 20 }}>
+              <button type="button" onClick={applyMaxSellerCredit} aria-describedby="max-credit-why" data-attention={maxNeeded ? "true" : "false"} style={maxBtn(maxNeeded)}>Max seller credit</button>
+            </div>
+          )}
           <MoneyField label="Earnest money" cents={inp.earnestMoney} onChange={(v) => setInput("earnestMoney", v)} />
         </div>
+        {!isTemplate && (
+          <div id="max-credit-why" style={{ ...hintStyle, ...(maxNeeded ? { color: T.amber, fontWeight: 700 } : {}) }}>{maxWhy}</div>
+        )}
+        {!isTemplate && (
+          <div aria-label="Line L" style={{ ...hintStyle, color: T.cream }}>
+            Line L {money(r.lines.L)} = seller credit {money(inp.sellerCredit)}
+            {r.sellerPaidFees - (r.buydownSellerCredit || 0) > 0 && ` + seller-paid fees ${money(r.sellerPaidFees - (r.buydownSellerCredit || 0))}`}
+            {(r.buydownSellerCredit || 0) > 0 && ` + buydown ${money(r.buydownSellerCredit)}`}
+            {r.sellerPaidPoints > 0 && ` + seller-paid points ${money(r.sellerPaidPoints)}`}
+          </div>
+        )}
         <div style={hintStyle}>The lender credit is entered on line 802 (b){isTemplate ? "" : `: ${money(r.lenderCredit)}, in line M`}.</div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "12px 0 6px" }}>
           <div style={{ fontFamily: FF.body, fontSize: 13, fontWeight: 700, color: T.cream }}>Other credits <span style={{ ...hintStyle, marginLeft: 8 }}>{NO_NAMES}</span></div>
@@ -496,12 +541,21 @@ function IpcBox({ program, ipc, sellerCredit, buydown }) {
       </div>
       <div style={{ fontSize: 12.5, color: tone, marginTop: 4 }}>
         {over
-          ? `Seller credit ${money(sellerCredit)} is ${money(sellerCredit - ipc.limit)} over the limit.${ipc.blocks ? " Save and Print are blocked." : " VA limit is an estimate: check normal closing costs."}`
-          : `Seller credit ${money(sellerCredit)}. Room left: ${money(ipc.limit - sellerCredit)}.`}
+          ? `Line L (all seller money) ${money(sellerCredit)} is ${money(sellerCredit - ipc.limit)} over the limit.${ipc.blocks ? " Save and Print are blocked." : " VA limit is an estimate: check normal closing costs."}`
+          : `Line L (all seller money) ${money(sellerCredit)}. Room left: ${money(ipc.limit - sellerCredit)}.`}
         {buydown > 0 && ` Includes the ${money(buydown)} seller-paid buydown.`}
       </div>
     </div>
   );
+}
+
+const int0 = (v) => Math.round(Number(v) || 0);
+
+function maxBtn(on) {
+  return {
+    fontFamily: FF.body, fontSize: 13, fontWeight: on ? 800 : 700, borderRadius: 8, padding: "8px 12px", cursor: "pointer", whiteSpace: "nowrap",
+    border: `1.5px solid ${on ? T.amber : T.line}`, background: on ? T.amber : "none", color: on ? T.bg1 : T.cream,
+  };
 }
 
 const collapseBtn = {
