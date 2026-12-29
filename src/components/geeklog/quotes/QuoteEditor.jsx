@@ -18,7 +18,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { T, FF } from "../gl2Tokens";
 import { computeQuote } from "./quoteEngine";
-import { QUOTE_PROGRAMS, FEE_SECTIONS, MIN_DOWN_PCT, USDA_TERM_YEARS, BUYDOWNS, vaFundingFeePct } from "./quoteConfig";
+import { QUOTE_PROGRAMS, FEE_SECTIONS, MIN_DOWN_PCT, USDA_TERM_YEARS, BUYDOWNS, PREPAID_LINES as PL, upfrontLabel, upfrontLine, vaFundingFeePct } from "./quoteConfig";
 import { downPaymentOf } from "./quoteMath";
 import { applyAutoDefaults, autoFeeAmount, countiesFor, countyFor, canWaiveEscrows, DEFAULT_COUNTY } from "./quoteDefaults";
 import { ALL_STATES_LIST } from "../../../data/taxRates";
@@ -26,10 +26,13 @@ import { moneyWhole, money } from "./quoteFormat";
 import { buildQuotePayload, buildTemplatePayload, newRowId, defaultFhaMip } from "./quoteRecord";
 import { createQuote, createTemplate, updateTemplate } from "../../../utils/geeklogApi";
 import { QuoteSummary } from "./QuoteSummary";
-import { TextField, DateField, SelectField, MoneyField, MoneyCell, NumberField, CheckField, Btn, Section, grid, hintStyle, fieldStyle } from "./QuoteFields";
+import { TextField, DateField, SelectField, MoneyField, MoneyCell, NumberField, NumberCell, CheckField, Btn, Section, grid, hintStyle, fieldStyle } from "./QuoteFields";
 
 const NO_NAMES = "Do not enter customer names.";
 const AUTO_LABELS = { insuranceMonthly: "insurance per month", taxMonthly: "taxes per month", interestDays: "days of interest", taxReserveMonths: "tax reserve months" };
+// Fee sections in worksheet order; 900 and 1000 are the calculated prepaids.
+const SECTION_ORDER = ["800", "900", "1000", "1100", "1200", "1300"];
+const PREPAID_TITLES = { 900: "900. Items required by lender to be paid in advance", 1000: "1000. Reserves deposited with lender" };
 const TERMS = [30, 25, 20, 15, 10].map((y) => ({ value: String(y), label: `${y} years` }));
 
 export function QuoteEditor({ initialDraft, mode = "quote", template = null, keepFactors = false, heading, onCancel, onSavedQuote, onSavedTemplate }) {
@@ -138,6 +141,15 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
   const vaPct = inp.program === "VA" ? vaFundingFeePct({ vaUse: inp.vaUse, vaExempt: inp.vaExempt, downPaymentPct: dp.downPct }) : null;
   const bd = BUYDOWNS[inp.buydown] || null;
   const r = calc.results;
+  const toggle = (id) => setCollapsed((c) => ({ ...c, [id]: !c[id] }));
+  // Lender credit (802b): two linked fields, as the down payment.
+  const lcPctShown = Math.round((r.lenderCreditPct || 0) * 1000) / 1000;
+  const setLenderCreditPct = (v) => setDraft((d) => ({ ...d, inputs: { ...d.inputs, lenderCreditMode: "pct", lenderCreditPct: v } }));
+  const setLenderCreditAmount = (v) => setDraft((d) => ({ ...d, inputs: { ...d.inputs, lenderCreditMode: "amount", lenderCredit: v } }));
+  // Section subtotals for 900 (with the upfront fee, as Encompass) and 1000.
+  const upfrontAmountShown = r.upfrontMi > 0;
+  const s900 = r.prepaidInterest + r.insurancePrepaid + r.taxPrepaid + r.upfrontMi;
+  const s1000 = r.insuranceReserve + r.taxReserve + r.aggregateAdjustment;
 
   const left = (
     <div>
@@ -185,7 +197,6 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
         <div style={grid(4)}>
           <SelectField label="Term" value={String(inp.termYears)} onChange={(v) => setInput("termYears", Number(v))} options={inp.program === "USDA" ? TERMS.filter((t) => t.value === String(USDA_TERM_YEARS)) : TERMS} />
           {!isTemplate && <NumberField label="Rate (%)" value={inp.ratePct} max={25} onChange={(v) => setInput("ratePct", v)} />}
-          {!isTemplate && <NumberField label="Discount points (%)" value={inp.pointsPct} min={-10} max={10} onChange={(v) => setInput("pointsPct", v)} />}
           {!isTemplate && <MoneyField label="Sales price" cents={inp.salesPrice} onChange={(v) => setInput("salesPrice", v)} />}
           <NumberField label="Down payment (%)" value={isTemplate ? inp.downPaymentPct : dpPctShown} max={100} onChange={setDownPct} hint={`${inp.program} minimum ${MIN_DOWN_PCT[inp.program]}%`} />
           {!isTemplate && <MoneyField label="Down payment ($)" cents={dp.down} onChange={setDownAmount} hint={inp.downPaymentMode === "amount" ? "Stays fixed if the price changes" : "Follows the percent"} />}
@@ -229,58 +240,93 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
             <MoneyField label="C. Land" cents={inp.land} onChange={(v) => setInput("land", v)} />
             <MoneyField label="E. Debts paid off" cents={inp.debtsPaidOff} onChange={(v) => setInput("debtsPaidOff", v)} />
             <MoneyField label="J. Other new loans" cents={inp.otherNewLoans} onChange={(v) => setInput("otherNewLoans", v)} />
+            <MoneyField label="HOA dues per month" cents={inp.hoaMonthly} onChange={(v) => setInput("hoaMonthly", v)} />
           </div>
         </Section>
       )}
 
-      <Section title={isTemplate ? "Escrow months" : "Monthly costs, prepaids and escrow"}
-        aside={isTemplate ? null : <span aria-label="Subtotal, prepaids and escrow" style={{ fontFamily: FF.body, fontSize: 13, fontWeight: 700, color: T.cream, fontVariantNumeric: "tabular-nums" }}>{money(r.prepaidsSubtotal)}</span>}>
-        {!isTemplate && (
-          <div style={{ ...grid(4), marginBottom: 10 }}>
-            <MoneyField label="Insurance per month" cents={effIn.insuranceMonthly} onChange={(v) => setAutoInput("insuranceMonthly", v)} hint={autoHint("insuranceMonthly", "0.35% of price a year")} />
-            <MoneyField label="Taxes per month" cents={effIn.taxMonthly} onChange={(v) => setAutoInput("taxMonthly", v)} hint={autoHint("taxMonthly", "County tax rate")} />
-            <MoneyField label="HOA per month" cents={inp.hoaMonthly} onChange={(v) => setInput("hoaMonthly", v)} />
-            <NumberField label="Days of interest" value={effIn.interestDays} integer max={366} onChange={(v) => setAutoInput("interestDays", v)} hint={autoHint("interestDays", "Closing day to month end")} />
-          </div>
-        )}
-        <div style={grid(4)}>
-          <NumberField label="Insurance premium (months)" value={inp.insurancePrepaidMonths} integer max={36} onChange={(v) => setInput("insurancePrepaidMonths", v)} />
-          <NumberField label="Insurance reserve (months)" value={effIn.insuranceReserveMonths} integer max={36} onChange={(v) => setInput("insuranceReserveMonths", v)} />
-          <NumberField label="Taxes prepaid (months)" value={inp.taxPrepaidMonths} integer max={36} onChange={(v) => setInput("taxPrepaidMonths", v)} />
-          <NumberField label="Tax reserve (months)" value={effIn.taxReserveMonths} integer max={36} onChange={(v) => setAutoInput("taxReserveMonths", v)} hint={autoHint("taxReserveMonths", "State schedule, closing month")} />
-          {!isTemplate && <MoneyField label="Aggregate adjustment" cents={inp.aggregateAdjustment} allowNegative onChange={(v) => setInput("aggregateAdjustment", v)} />}
-        </div>
-        {canWaiveEscrows(inp) && (
-          <div style={{ marginTop: 10 }}>
-            <CheckField label="Waive escrows (Conventional, 20% or more down)" checked={!!draft.waiveEscrows} onChange={(v) => setTop("waiveEscrows", v)} />
-          </div>
-        )}
-      </Section>
-
       <Section title="Fees" aside={<span style={{ ...hintStyle, marginTop: 0 }}>{NO_NAMES}</span>}>
-        {FEE_SECTIONS.map((s) => {
+        {SECTION_ORDER.map((id) => {
+          if (id === "900" || id === "1000") {
+            const label = id === "900" ? PREPAID_TITLES["900"] : PREPAID_TITLES["1000"];
+            const subtotal = id === "900" ? s900 : s1000;
+            return (
+              <FeeSection key={id} id={id} label={label} subtotal={isTemplate ? null : subtotal} collapsed={!!collapsed[id]} onToggle={() => toggle(id)}>
+                <div style={prepaidGrid}>
+                  {id === "900" ? (
+                    <>
+                      {!isTemplate && (
+                        <PrepaidRow line={PL.perDiem} label="Daily interest charges" amount={r.prepaidInterest}
+                          qty={<><NumberCell ariaLabel="Days of interest" value={effIn.interestDays} integer max={366} onChange={(v) => setAutoInput("interestDays", v)} style={qtyStyle} /><span style={atStyle}>days @</span><span style={readOnlyRate}>{money(r.perDiem)}</span></>}
+                          hint={autoHint("interestDays", "Closing day to month end")} />
+                      )}
+                      {!isTemplate && upfrontAmountShown && (
+                        <PrepaidRow line={upfrontLine(inp.program)} label={upfrontLabel(inp.program)} amount={r.upfrontMi}
+                          qty={<span style={atStyle}>{r.upfrontPct}% of the base loan</span>}
+                          hint={r.upfrontMiFinanced > 0 ? `${money(r.upfrontMiFinanced)} financed into the loan${r.upfrontMiCash > 0 ? `, ${money(r.upfrontMiCash)} paid at closing` : ""}` : "Paid at closing"} />
+                      )}
+                      <PrepaidRow line={PL.insurancePrepaid} label="Homeowners insurance" amount={isTemplate ? null : r.insurancePrepaid}
+                        qty={<><NumberCell ariaLabel="Insurance premium months" value={inp.insurancePrepaidMonths} integer max={36} onChange={(v) => setInput("insurancePrepaidMonths", v)} style={qtyStyle} /><span style={atStyle}>mths{isTemplate ? "" : " @"}</span>
+                          {!isTemplate && <div style={rateStyle}><MoneyCell ariaLabel="Insurance per month" cents={effIn.insuranceMonthly} onChange={(v) => setAutoInput("insuranceMonthly", v)} /></div>}</>}
+                        hint={isTemplate ? null : autoHint("insuranceMonthly", "Per month: 0.35% of price a year")} />
+                      <PrepaidRow line={PL.taxPrepaid} label="Property taxes" amount={isTemplate ? null : r.taxPrepaid}
+                        qty={<><NumberCell ariaLabel="Taxes prepaid months" value={inp.taxPrepaidMonths} integer max={36} onChange={(v) => setInput("taxPrepaidMonths", v)} style={qtyStyle} /><span style={atStyle}>mths{isTemplate ? "" : " @"}</span>
+                          {!isTemplate && <div style={rateStyle}><MoneyCell ariaLabel="Taxes per month" cents={effIn.taxMonthly} onChange={(v) => setAutoInput("taxMonthly", v)} /></div>}</>}
+                        hint={isTemplate ? null : autoHint("taxMonthly", "Per month: county tax rate")} />
+                    </>
+                  ) : (
+                    <>
+                      <PrepaidRow line={PL.insuranceReserve} label="Homeowners insurance" amount={isTemplate ? null : r.insuranceReserve}
+                        qty={<><NumberCell ariaLabel="Insurance reserve months" value={effIn.insuranceReserveMonths} integer max={36} onChange={(v) => setInput("insuranceReserveMonths", v)} style={qtyStyle} /><span style={atStyle}>mths{isTemplate ? "" : " @"}</span>{!isTemplate && <span style={readOnlyRate}>{money(effIn.insuranceMonthly)}</span>}</>} />
+                      <PrepaidRow line={PL.taxReserve} label="Property taxes" amount={isTemplate ? null : r.taxReserve}
+                        qty={<><NumberCell ariaLabel="Tax reserve months" value={effIn.taxReserveMonths} integer max={36} onChange={(v) => setAutoInput("taxReserveMonths", v)} style={qtyStyle} /><span style={atStyle}>mths{isTemplate ? "" : " @"}</span>{!isTemplate && <span style={readOnlyRate}>{money(effIn.taxMonthly)}</span>}</>}
+                        hint={autoHint("taxReserveMonths", "State schedule, closing month")} />
+                      {!isTemplate && (
+                        <PrepaidRow line={PL.aggregateAdjustment} label="Aggregate adjustment" amount={null}
+                          qty={<div style={{ width: 150 }}><MoneyCell ariaLabel="Aggregate adjustment" cents={inp.aggregateAdjustment} allowNegative onChange={(v) => setInput("aggregateAdjustment", v)} /></div>} />
+                      )}
+                    </>
+                  )}
+                </div>
+                {id === "1000" && canWaiveEscrows(inp) && (
+                  <div style={{ marginTop: 8 }}>
+                    <CheckField label="Waive escrows (Conventional, 20% or more down)" checked={!!draft.waiveEscrows} onChange={(v) => setTop("waiveEscrows", v)} />
+                  </div>
+                )}
+                {id === "1000" && !isTemplate && <div style={hintStyle}>Monthly insurance and taxes are set on lines {PL.insurancePrepaid} and {PL.taxPrepaid}.</div>}
+              </FeeSection>
+            );
+          }
+          const s = FEE_SECTIONS.find((x) => x.id === id);
           const rows = effIn.fees.filter((f) => f.section === s.id);
-          const isCollapsed = !!collapsed[s.id];
-          const bodyId = `fees-${s.id}`;
           const showBuydown = s.id === "1300" && bd && !isTemplate;
           return (
-            <div key={s.id} style={{ marginBottom: 12 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                  <button type="button" aria-expanded={!isCollapsed} aria-controls={bodyId} aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${s.label}`}
-                    onClick={() => setCollapsed((c) => ({ ...c, [s.id]: !c[s.id] }))} style={collapseBtn}>{isCollapsed ? "+" : "−"}</button>
-                  <div style={{ fontFamily: FF.body, fontSize: 13, fontWeight: 700, color: T.cream }}>{s.label}</div>
+            <FeeSection key={s.id} id={s.id} label={s.label} subtotal={isTemplate ? null : r.sectionSubtotals[s.id] || 0} collapsed={!!collapsed[s.id]} onToggle={() => toggle(s.id)}
+              action={<Btn small ariaLabel={`Add fee to ${s.label}`} onClick={() => { setCollapsed((c) => ({ ...c, [s.id]: false })); addFee(s.id); }}>Add fee</Btn>}>
+              {s.id === "800" && (
+                <div role="group" aria-label="802. Your credit or points" style={pointsBox}>
+                  <div style={{ fontFamily: FF.body, fontSize: 13, fontWeight: 800, color: T.cream, marginBottom: 8 }}>802. Your credit or points</div>
+                  <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 110px 150px", gap: 6, alignItems: "center" }}>
+                    <div aria-hidden="true" />
+                    <div aria-hidden="true" style={pointsHead}>Percent</div>
+                    <div aria-hidden="true" style={pointsHead}>Amount</div>
+                    <div style={pointsLabel}>(b) Origination credit</div>
+                    <NumberCell ariaLabel="Lender credit (%)" value={lcPctShown} max={10} onChange={setLenderCreditPct} />
+                    <MoneyCell ariaLabel="Lender credit ($)" cents={r.lenderCredit} onChange={setLenderCreditAmount} />
+                    {!isTemplate && (
+                      <>
+                        <div style={pointsLabel}>(e) Discount points</div>
+                        <NumberCell ariaLabel="Discount points (%)" value={inp.pointsPct} min={-10} max={10} onChange={(v) => setInput("pointsPct", v)} />
+                        <div aria-label="Discount points ($)" style={{ ...fieldStyle, textAlign: "right", color: T.dim, fontVariantNumeric: "tabular-nums" }}>{money(r.lines.G)}</div>
+                      </>
+                    )}
+                  </div>
+                  <div style={hintStyle}>
+                    Percent of the loan amount. Type either box; the {inp.lenderCreditMode === "pct" ? "percent" : "dollar amount"} you typed stays fixed.
+                    {!isTemplate && " The credit goes on line M and the points on line G, not in this section's subtotal."}
+                  </div>
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  {!isTemplate && (
-                    <span aria-label={`Subtotal, ${s.label}`} style={{ fontFamily: FF.body, fontSize: 13, fontWeight: 700, color: T.cream, fontVariantNumeric: "tabular-nums" }}>
-                      {money(r.sectionSubtotals[s.id] || 0)}
-                    </span>
-                  )}
-                  <Btn small ariaLabel={`Add fee to ${s.label}`} onClick={() => { setCollapsed((c) => ({ ...c, [s.id]: false })); addFee(s.id); }}>Add fee</Btn>
-                </div>
-              </div>
-              <div id={bodyId} hidden={isCollapsed}>
+              )}
               {(rows.length > 0 || showBuydown) && (
                 <div style={{ display: "grid", gridTemplateColumns: "64px minmax(0,1fr) 150px 82px 92px auto", gap: 6, alignItems: "center" }}>
                   {["Line", "Fee name", "Amount", "Seller-paid", "Finance charge", ""].map((h) => (
@@ -302,14 +348,14 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
                   )}
                 </div>
               )}
-              </div>
-            </div>
+            </FeeSection>
           );
         })}
         {!isTemplate && (
-          <div style={{ display: "flex", justifyContent: "space-between", borderTop: `1px solid ${T.line}`, paddingTop: 8, fontFamily: FF.body, fontSize: 13.5, fontWeight: 800, color: T.cream }}>
-            <span>Closing costs subtotal</span>
-            <span style={{ fontVariantNumeric: "tabular-nums" }}>{money(r.closingCostsSubtotal)}</span>
+          <div style={{ borderTop: `1px solid ${T.line}`, paddingTop: 8, fontFamily: FF.body, fontSize: 13, color: T.dim }}>
+            <TotalLine label="Fees (800, 1100 to 1300)" value={r.closingCostsSubtotal} />
+            <TotalLine label="Prepaids and escrow (900, 1000)" value={s900 + s1000} />
+            <TotalLine label="Line F, total closing costs" value={r.lines.F} strong />
           </div>
         )}
       </Section>
@@ -318,9 +364,9 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
         {!isTemplate && <IpcBox program={inp.program} ipc={calc.limits.ipc} sellerCredit={r.lines.L} buydown={r.buydownSellerCredit || 0} />}
         <div style={grid(3)}>
           <MoneyField label="L. Seller credit (one total)" cents={inp.sellerCredit} onChange={(v) => setInput("sellerCredit", v)} />
-          <MoneyField label="Lender credit" cents={inp.lenderCredit} onChange={(v) => setInput("lenderCredit", v)} />
           <MoneyField label="Earnest money" cents={inp.earnestMoney} onChange={(v) => setInput("earnestMoney", v)} />
         </div>
+        <div style={hintStyle}>The lender credit is entered on line 802 (b){isTemplate ? "" : `: ${money(r.lenderCredit)}, in line M`}.</div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "12px 0 6px" }}>
           <div style={{ fontFamily: FF.body, fontSize: 13, fontWeight: 700, color: T.cream }}>Other credits <span style={{ ...hintStyle, marginLeft: 8 }}>{NO_NAMES}</span></div>
           <Btn small onClick={addCredit}>Add credit</Btn>
@@ -360,6 +406,62 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
     </div>
   );
 }
+
+function FeeSection({ id, label, subtotal, collapsed, onToggle, action, children }) {
+  const bodyId = `fees-${id}`;
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 6 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+          <button type="button" aria-expanded={!collapsed} aria-controls={bodyId} aria-label={`${collapsed ? "Expand" : "Collapse"} ${label}`}
+            onClick={onToggle} style={collapseBtn}>{collapsed ? "+" : "−"}</button>
+          <div style={{ fontFamily: FF.body, fontSize: 13, fontWeight: 700, color: T.cream }}>{label}</div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          {subtotal !== null && subtotal !== undefined && (
+            <span aria-label={`Subtotal, ${label}`} style={{ fontFamily: FF.body, fontSize: 13, fontWeight: 700, color: T.cream, fontVariantNumeric: "tabular-nums" }}>{money(subtotal)}</span>
+          )}
+          {action}
+        </div>
+      </div>
+      <div id={bodyId} hidden={collapsed}>{children}</div>
+    </div>
+  );
+}
+
+// One calculated prepaid or reserve line, laid out as Encompass: line, name,
+// "months @ $ per month", amount.
+function PrepaidRow({ line, label, qty, amount, hint }) {
+  return (
+    <>
+      <div style={{ fontFamily: FF.body, fontSize: 13, fontWeight: 700, color: T.dim, fontVariantNumeric: "tabular-nums" }}>{line}</div>
+      <div style={{ fontFamily: FF.body, fontSize: 13, color: T.cream, minWidth: 0 }}>
+        {label}
+        {hint && <div style={{ ...hintStyle, marginTop: 1 }}>{hint}</div>}
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>{qty}</div>
+      <div style={{ fontFamily: FF.body, fontSize: 13.5, fontWeight: 700, color: T.cream, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{amount === null ? "" : money(amount)}</div>
+    </>
+  );
+}
+
+function TotalLine({ label, value, strong }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", padding: "2px 0", ...(strong ? { fontSize: 13.5, fontWeight: 800, color: T.cream, borderTop: `1px solid ${T.line}`, marginTop: 4, paddingTop: 6 } : {}) }}>
+      <span>{label}</span>
+      <span style={{ fontVariantNumeric: "tabular-nums", fontWeight: strong ? 800 : 600, color: T.cream }}>{money(value)}</span>
+    </div>
+  );
+}
+
+const prepaidGrid = { display: "grid", gridTemplateColumns: "48px minmax(0,1fr) minmax(0,1.25fr) 110px", gap: "8px 8px", alignItems: "center" };
+const qtyStyle = { width: 56, padding: "6px 8px" };
+const rateStyle = { width: 120 };
+const atStyle = { fontFamily: FF.body, fontSize: 12.5, color: T.dim };
+const readOnlyRate = { fontFamily: FF.body, fontSize: 13, color: T.dim, fontVariantNumeric: "tabular-nums" };
+const pointsBox = { border: `1.5px solid ${T.greenWashLine}`, background: T.greenWash, borderRadius: 10, padding: "10px 12px", marginBottom: 10 };
+const pointsHead = { fontFamily: FF.body, fontSize: 11.5, fontWeight: 600, color: T.dim, textAlign: "right" };
+const pointsLabel = { fontFamily: FF.body, fontSize: 13, color: T.cream };
 
 function FeeRow({ f, n, section, setFee, setFeeAmount, setFeeLine, removeFee, typed, formula, onReset, calculated }) {
   const tag = `${section}, row ${n}`;

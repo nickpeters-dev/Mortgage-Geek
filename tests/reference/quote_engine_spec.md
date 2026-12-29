@@ -1,4 +1,4 @@
-# Quote Engine spec (engine version 1.2.0)
+# Quote Engine spec (engine version 1.3.0)
 
 The rules the Geek Log quote engine implements. The JS engine
 (src/components/geeklog/quotes/quoteEngine.js) and the independent Python
@@ -162,3 +162,25 @@ Buydown (steps: 2-1 is [2, 1]; 3-2-1 is [3, 2, 1], in percentage points):
     for months k in year y <= len(steps) the payment is pi_y + miByMonth[k-1]
     instead of pi + miByMonth[k-1]. Mortgage insurance is unchanged.
 - Output buydownCost (0 when there is no buydown).
+
+## Changes in 1.3.0 (2026-12-29, owner decisions)
+
+Every 1.2.0 scenario gives the same figures. New inputs, both optional:
+
+| Field | Type | Meaning |
+|---|---|---|
+| lenderCreditMode | "amount" (default) or "pct" | which lender credit field was typed |
+| lenderCreditPct | number, 0 to 10 | percent of totalLoan, used when lenderCreditMode is "pct" |
+
+Lender credit (the worksheet's line 802b, "Origination Credit"):
+- When lenderCreditMode is "pct": lenderCredit = round to cent(totalLoan x
+  lenderCreditPct / 100), rounding half away from zero. The percent stays
+  fixed and the dollars follow the loan amount.
+- Otherwise lenderCredit is the typed cents, and lenderCreditPct is reported
+  as lenderCredit / totalLoan x 100 (0 when totalLoan is 0).
+- M = lenderCredit + earnestMoney + sum(customCredits), as before. The lender
+  credit is not a finance charge adjustment here: the APR is unchanged
+  (open question 802b in the Encompass research, still unverified).
+- Output lenderCredit (cents).
+
+Discount points (line G, 802e) and every other line are unchanged.

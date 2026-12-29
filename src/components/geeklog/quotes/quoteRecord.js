@@ -18,7 +18,7 @@ import { downPaymentOf } from "./quoteMath.js";
 export const TEMPLATE_INPUT_KEYS = [
   "program", "termYears", "downPaymentPct", "fhaAnnualMipPct", "convMiFactorPct", "vaUse", "vaExempt",
   "financeUpfront", "insurancePrepaidMonths", "insuranceReserveMonths", "taxPrepaidMonths", "taxReserveMonths",
-  "fees", "sellerCredit", "lenderCredit", "earnestMoney", "customCredits", "buydown", "buydownPaidBy",
+  "fees", "sellerCredit", "lenderCredit", "lenderCreditMode", "lenderCreditPct", "earnestMoney", "customCredits", "buydown", "buydownPaidBy",
 ];
 
 export const QUOTE_INPUT_KEYS = [
@@ -34,7 +34,7 @@ export const RESULT_KEYS = [
   "monthlyPayment", "perDiem", "interestDays", "prepaidInterest", "insurancePrepaid", "insuranceReserve",
   "taxPrepaid", "taxReserve", "aggregateAdjustment", "prepaidsSubtotal", "closingCostsSubtotal",
   "sectionSubtotals", "sellerPaidFees", "lines", "cashToClose", "prepaidFinanceCharges", "amountFinanced", "apr",
-  "buydownCost", "buydownLine", "buydownSellerCredit", "buydownSchedule",
+  "buydownCost", "lenderCredit", "lenderCreditPct", "buydownLine", "buydownSellerCredit", "buydownSchedule",
 ];
 
 let seq = 0;
@@ -47,7 +47,7 @@ export function defaultInputs() {
     fhaAnnualMipPct: 0.55, convMiFactorPct: 0, vaUse: "first", vaExempt: false, financeUpfront: true,
     interestDays: 15, insuranceMonthly: 0, taxMonthly: 0, hoaMonthly: 0,
     insurancePrepaidMonths: 12, insuranceReserveMonths: 3, taxPrepaidMonths: 0, taxReserveMonths: 3,
-    aggregateAdjustment: 0, fees: [], sellerCredit: 0, lenderCredit: 0, earnestMoney: 0, customCredits: [],
+    aggregateAdjustment: 0, fees: [], sellerCredit: 0, lenderCredit: 0, lenderCreditMode: "amount", lenderCreditPct: 0, earnestMoney: 0, customCredits: [],
     buydown: "none", buydownPaidBy: "seller",
   };
 }

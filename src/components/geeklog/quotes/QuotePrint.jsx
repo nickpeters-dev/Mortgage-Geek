@@ -33,8 +33,16 @@ import { money, pct, longDate, termLabel } from "./quoteFormat";
 import { downPaymentOf } from "./quoteMath";
 import { PAPERS, DEFAULT_PAPER, PAGE_MARGIN_IN, CONTENT_WIDTH_PX, DENSITIES, pickFit, splitBlocksByRow } from "./printLayout";
 
+const pct3 = (v) => `${(Number(v) || 0).toFixed(3)}%`;
+
 const DISCLOSURE_1 = "YOUR ACTUAL RATE, PAYMENT, AND COSTS COULD BE HIGHER. GET AN OFFICIAL LOAN ESTIMATE BEFORE CHOOSING A LOAN.";
 const DISCLOSURE_2 = "This is not a Loan Estimate. All figures are estimates, and closing costs could vary.";
+
+// The disclosure box at the top: the same at every density. The owner's spec
+// requires the first disclosure at 12pt or more, so the box was made about 25%
+// shorter (2026-12-29) with tighter leading and padding and a smaller second
+// line, and the first stays at exactly 12pt.
+const DISCLOSURE_BOX = { first: "12pt", leading: 1.15, second: "9.5pt", gap: "1.5pt", pad: "3pt 7pt" };
 
 // Lines A to N, every letter always printed, in the order of the owner's
 // worksheet: what is due, the loans, the credits, then the calculation.
@@ -143,6 +151,8 @@ function Sheet({ record, customer, density }) {
   const sellerFees = (r.sellerPaidFees || 0) - buydownSeller;
   const sellerOther = r.lines.L - (r.sellerPaidFees || 0);
   const credits = inp.customCredits || [];
+  const lenderCredit = r.lenderCredit ?? inp.lenderCredit ?? 0;
+  const lenderCreditPct = r.lenderCreditPct ?? (r.totalLoan > 0 ? (lenderCredit / r.totalLoan) * 100 : 0);
   const dueRows = [
     { heading: "Due from borrower" }, ...["A", "B", "C", "D", "E", "F", "G", "H"].map(line),
     { heading: "Total mortgage loans" }, line("I"),
@@ -155,7 +165,7 @@ function Sheet({ record, customer, density }) {
     ...(buydownSeller > 0 ? [sub("L2", `Temporary buydown (${inp.buydown})`, buydownSeller)] : []),
     ...(sellerOther > 0 && (sellerFees > 0 || buydownSeller > 0) ? [sub("L3", "Seller credit toward other costs", sellerOther)] : []),
     line("M"),
-    ...(inp.lenderCredit > 0 ? [sub("M1", "Lender credit", inp.lenderCredit)] : []),
+    ...(lenderCredit > 0 ? [sub("M1", "Lender credit (line 802b)", lenderCredit)] : []),
     ...(inp.earnestMoney > 0 ? [sub("M2", "Earnest money", inp.earnestMoney)] : []),
     ...credits.filter((c) => c.amount > 0).map((c, i) => sub(`M3${i}`, c.name, c.amount)),
     line("N"),
@@ -184,6 +194,7 @@ function Sheet({ record, customer, density }) {
     : [];
   const fees = [...(inp.fees || []), ...buydownFee].filter((f) => f.amount > 0).map((f) => ({ ...f, section: normalizeSection(f.section) })).sort(byLine);
   const L = PREPAID_LINES;
+  const L802 = PREPAID_LINES.points;
   const prepaidRows = [
     { line: L.perDiem, label: `Prepaid interest (${r.interestDays} days at ${money(r.perDiem)} per day)`, value: r.prepaidInterest },
     { line: L.insurancePrepaid, label: `Homeowners insurance premium (${inp.insurancePrepaidMonths} months)`, value: r.insurancePrepaid },
@@ -195,12 +206,32 @@ function Sheet({ record, customer, density }) {
 
   // Itemized blocks, in worksheet order, in two balanced columns. A long
   // section continues at the top of the right column (splitBlocksByRow).
-  const feeSections = FEE_SECTIONS.map((s) => ({ s, rows: fees.filter((f) => f.section === s.id) })).filter((x) => x.rows.length);
-  const blocks = feeSections.map(({ s, rows }, i) => ({
-    key: s.id, title: s.label, numbered: true,
-    rows: rows.map((f, j) => ({ key: f.id || `${s.id}${j}`, line: f.line, label: f.name, value: f.amount, note: f.sellerPaid ? "(seller-paid)" : null })),
-    ...(i === feeSections.length - 1 ? { totalLabel: "Closing costs subtotal", total: r.closingCostsSubtotal } : {}),
-  }));
+  // The 800 section always prints, for line 802 (credit or points), which
+  // always shows, boxed, even at zero: it shows a no-point loan as one. Fees
+  // numbered 801 print above it and 803 on below it, as on the worksheet.
+  const feeRow = (f, j, id) => ({ key: f.id || `${id}${j}`, line: f.line, label: f.name, value: f.amount, note: f.sellerPaid ? "(seller-paid)" : null });
+  const feeSections = FEE_SECTIONS.map((s) => ({ s, rows: fees.filter((f) => f.section === s.id) })).filter((x) => x.s.id === "800" || x.rows.length);
+  const blocks = [];
+  feeSections.forEach(({ s, rows }, i) => {
+    const total = i === feeSections.length - 1 ? { totalLabel: "Closing costs subtotal", total: r.closingCostsSubtotal } : {};
+    if (s.id !== "800") {
+      blocks.push({ key: s.id, title: s.label, numbered: true, rows: rows.map((f, j) => feeRow(f, j, s.id)), ...total });
+      return;
+    }
+    const before = rows.filter((f) => (Number(f.line) || 9999) < 802);
+    const after = rows.filter((f) => (Number(f.line) || 9999) >= 802);
+    if (before.length) blocks.push({ key: "800a", title: s.label, numbered: true, rows: before.map((f, j) => feeRow(f, j, "800a")) });
+    blocks.push({
+      key: "802", title: before.length ? null : s.label, points: true, numbered: true,
+      rows: [
+        { key: "802h", line: L802, label: "Your credit or points", text: "", strong: true },
+        { key: "802b", label: `(b) Origination credit ${pct3(lenderCreditPct)}`, value: lenderCredit, note: lenderCredit ? "(in line M)" : null, sub: true },
+        { key: "802e", label: `(e) Discount points ${pct3(Number(inp.pointsPct) || 0)}`, value: r.lines.G, note: r.lines.G ? "(line G)" : null, sub: true },
+      ],
+      ...(after.length ? {} : total),
+    });
+    if (after.length) blocks.push({ key: "800b", title: s.label, hideTitle: true, numbered: true, rows: after.map((f, j) => feeRow(f, j, "800b")), ...total });
+  });
   if (prepaidRows.length) blocks.push({ key: "prepaids", title: "900. Items paid in advance; 1000. Escrow reserves", numbered: true, rows: prepaidRows, totalLabel: "Prepaids and escrow subtotal", total: r.prepaidsSubtotal });
   if (r.upfrontMi > 0) {
     blocks.push({
@@ -220,17 +251,23 @@ function Sheet({ record, customer, density }) {
       ...(r.upfrontMi > 0 ? [{ label: `${up} subtotal`, value: r.upfrontMi }] : []),
     ],
   });
-  const columns = splitBlocksByRow(blocks.map((b) => ({ rows: b.rows.length, total: !!b.totalLabel, atomic: !!b.boxed })));
+  const columns = splitBlocksByRow(blocks.map((b) => ({ rows: b.rows.length, total: !!b.totalLabel, atomic: !!b.boxed || !!b.points })));
   const part = (p) => {
     const b = blocks[p.block];
     const table = <MoneyTable d={d} fee numbered={b.numbered} rows={b.rows.slice(p.from, p.to)} totalLabel={p.total ? b.totalLabel : null} total={b.total} />;
     if (b.boxed) return <div style={{ border: `1.5pt solid ${P.navy}`, padding: "3pt 7pt" }}>{table}</div>;
-    return (
-      <div>
-        <div style={{ fontSize: d.fee, fontWeight: 800, color: P.navy, marginBottom: "1pt" }}>{b.title}{p.continued ? " (continued)" : ""}</div>
-        {table}
-      </div>
-    );
+    const title = b.title && (!b.hideTitle || p.continued)
+      ? <div style={{ fontSize: d.fee, fontWeight: 800, color: P.navy, marginBottom: "1pt" }}>{b.title}{p.continued ? " (continued)" : ""}</div>
+      : null;
+    if (b.points) {
+      return (
+        <div>
+          {title}
+          <div data-testid="line-802" style={{ border: `1.25pt solid ${P.gold}`, background: P.cream, padding: "1.5pt 5pt", margin: "1pt 0" }}>{table}</div>
+        </div>
+      );
+    }
+    return <div>{title}{table}</div>;
   };
   const column = (list) => (
     <div style={{ display: "flex", flexDirection: "column", gap: d.gap, minWidth: 0 }}>
@@ -254,9 +291,9 @@ function Sheet({ record, customer, density }) {
 
   const content = (
     <div>
-      <div className="mgq-keep" style={{ border: `1.5pt solid ${P.navy}`, padding: "6pt 9pt", marginBottom: d.gap }}>
-        <div style={{ fontSize: "12.5pt", fontWeight: 800, lineHeight: 1.3, color: P.text }}>{DISCLOSURE_1}</div>
-        <div style={{ fontSize: "10.5pt", fontWeight: 600, marginTop: "3pt", color: P.text }}>{DISCLOSURE_2}</div>
+      <div className="mgq-keep" data-testid="disclosure-box" style={{ border: `1.25pt solid ${P.navy}`, padding: DISCLOSURE_BOX.pad, marginBottom: d.gap }}>
+        <div style={{ fontSize: DISCLOSURE_BOX.first, fontWeight: 800, lineHeight: DISCLOSURE_BOX.leading, color: P.text }}>{DISCLOSURE_1}</div>
+        <div style={{ fontSize: DISCLOSURE_BOX.second, fontWeight: 600, marginTop: DISCLOSURE_BOX.gap, color: P.text }}>{DISCLOSURE_2}</div>
       </div>
 
       <div className="mgq-keep" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "12pt", marginBottom: d.gap }}>
@@ -305,7 +342,7 @@ function Sheet({ record, customer, density }) {
 
       <div className="mgq-keep" style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr", gap: "12pt", alignItems: "start", marginBottom: d.gap }}>
         <div style={bigBox}>
-          <div style={bigLabel}>Total monthly payment{buydownRows.length ? " (note rate)" : ""}</div>
+          <div style={bigLabel}>Total monthly payment</div>
           <div style={bigNum}>{money(r.monthlyPayment)}</div>
           <MoneyTable d={d} rows={[...paymentRows, ...buydownRows]} />
         </div>
