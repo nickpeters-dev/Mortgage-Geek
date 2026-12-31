@@ -216,7 +216,7 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
   const otherCredits = lenderCredit + sum(customCredits.map((c) => int(c.amount)));
   const creditsCanPay = F + G - upfrontMiFinanced;
   const costCredits = L + otherCredits;
-  if (costCredits > creditsCanPay) errors.push(`Seller, lender and other credits (${money(costCredits)}) are more than the costs they can pay at closing (${money(creditsCanPay)}). Use Max seller credit.`);
+  if (costCredits > creditsCanPay) errors.push(`Seller, lender and other credits (${money(costCredits)}) are more than the costs they can pay at closing (${money(creditsCanPay)}). Use Max Seller Credit.`);
   const maxSellerCredit = Math.max(0, Math.min(creditsCanPay - otherCredits, sellerCreditLimit) - sellerPaidItems);
 
   const results = {

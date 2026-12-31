@@ -87,6 +87,9 @@ export const QUOTE_INPUT_FIELDS = {
   aggregateAdjustment: S.int(),
   downPaymentMode: S.oneOf(["pct", "amount"]),
   downPaymentAmount: cents(),
+  // Seller credit on the purchase agreement: the editor's cap on all seller
+  // money (line L) for Max Seller Credit. Saved, never printed. 0 = not set.
+  contractSellerCredit: cents(),
 };
 
 export const OVERRIDE_FIELDS = {
@@ -119,7 +122,7 @@ const COUNTY = S.str(60);
 
 export const QUOTE_SCHEMA = S.obj({
   engineVersion: S.str(12, /^\d+\.\d+\.\d+$/),
-  location: S.obj({ city: S.str(60), state: STATE, zip: S.str(5, /^(\d{5})?$/), county: COUNTY }),
+  location: S.obj({ city: S.str(60), state: STATE, zip: S.str(5, /^(\d{5})?$/), county: COUNTY, subdivision: LABEL }),
   quoteDate: S.date(),
   goodThrough: S.date(true),
   closingDate: S.date(true),
@@ -131,6 +134,26 @@ export const TEMPLATE_SCHEMA = S.obj({
   location: S.obj({ state: STATE, county: COUNTY }),
   inputs: S.obj(TEMPLATE_INPUT_FIELDS, ["program"]),
 }, ["name", "inputs"]);
+
+// A new construction subdivision: its location and its HOA charges. Picking
+// one in the editor fills the HOA dues, three section 1300 fees and the
+// location. Money is integer cents.
+export const SUBDIVISION_SCHEMA = S.obj({
+  name: LABEL,
+  city: S.str(60),
+  state: STATE,
+  county: COUNTY,
+  zip: S.str(5, /^(\d{5})?$/),
+  hoaMonthly: cents(),
+  duesMonthsAtClosing: S.int(0, 12),
+  workingCapital: cents(),
+  transferFee: cents(),
+  // Property tax for the subdivision: assessment ratio (percent of market
+  // value) and the city + county rate, percent, to six places. 0 = use the
+  // county rate.
+  assessmentRatioPct: S.num(0, 100),
+  taxRatePct: S.num(0, 20),
+}, ["name", "state", "hoaMonthly", "duesMonthsAtClosing", "workingCapital", "transferFee"]);
 
 // Returns null when value conforms, else a short error naming the path. The
 // message names field paths only, never the submitted value.
@@ -177,3 +200,4 @@ export function validate(value, schema, path = "body") {
 export const quoteNumber = (n) => `Q-${String(n).padStart(4, "0")}`;
 export const QUOTE_NUMBER_RE = /^Q-\d{4,}$/;
 export const TEMPLATE_ID_RE = /^T-[a-f0-9]{16}$/;
+export const SUBDIVISION_ID_RE = /^S-[a-f0-9]{16}$/;

@@ -25,7 +25,7 @@ export const QUOTE_INPUT_KEYS = [
   ...TEMPLATE_INPUT_KEYS,
   "ratePct", "salesPrice", "pointsPct", "pointsSellerPaid", "improvements", "land", "refinancePayoff", "debtsPaidOff",
   "otherNewLoans", "interestDays", "insuranceMonthly", "taxMonthly", "hoaMonthly", "aggregateAdjustment",
-  "downPaymentMode", "downPaymentAmount",
+  "downPaymentMode", "downPaymentAmount", "contractSellerCredit",
 ];
 
 export const RESULT_KEYS = [
@@ -47,7 +47,7 @@ export function defaultInputs() {
     fhaAnnualMipPct: 0.55, convMiFactorPct: 0, vaUse: "first", vaExempt: false, financeUpfront: true,
     interestDays: 15, insuranceMonthly: 0, taxMonthly: 0, hoaMonthly: 0,
     insurancePrepaidMonths: 12, insuranceReserveMonths: 3, taxPrepaidMonths: 0, taxReserveMonths: 3,
-    aggregateAdjustment: 0, fees: [], sellerCredit: 0, lenderCredit: 0, lenderCreditMode: "amount", lenderCreditPct: 0, sellerCreditBasis: "lump", earnestMoney: 0, customCredits: [],
+    aggregateAdjustment: 0, fees: [], sellerCredit: 0, lenderCredit: 0, lenderCreditMode: "amount", lenderCreditPct: 0, sellerCreditBasis: "lump", contractSellerCredit: 0, earnestMoney: 0, customCredits: [],
     buydown: "none", buydownPaidBy: "seller",
   };
 }
@@ -94,7 +94,7 @@ export function buildQuotePayload(draft, results) {
   const overrides = pick(draft.overrides, OVERRIDE_KEYS);
   return {
     engineVersion: QUOTE_ENGINE_VERSION,
-    location: pick(draft.location, ["city", "state", "zip", "county"]),
+    location: pick(draft.location, ["city", "state", "zip", "county", "subdivision"]),
     quoteDate: draft.quoteDate,
     goodThrough: draft.goodThrough || "",
     closingDate: draft.closingDate || "",

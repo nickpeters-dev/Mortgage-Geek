@@ -16,6 +16,7 @@ import {
 } from "../../../data/closingCosts.js";
 import { CASH_STATE_METROS } from "../../../data/taxRates.js";
 import { roundCents, floorDollar, downPaymentOf } from "./quoteMath.js";
+import { subdivisionTaxCents } from "./quoteConfig.js";
 
 export const DEFAULT_STATE = "TN";
 export const DEFAULT_COUNTY = "All other counties";
@@ -64,20 +65,20 @@ export function defaultFees(newId) {
     ...(auto ? { auto } : {}),
   });
   return [
-    row("801", "800", "Underwriting fee", L.underwriting, true),
-    row("801", "800", "Processing fee", L.processing, true),
-    row("804", "800", "Appraisal fee", L.appraisal, false),
-    row("805", "800", "Credit report", L.creditReport, false),
-    row("806", "800", "Tax service", L.taxService, true),
-    row("807", "800", "Flood certification", L.floodCert, true),
-    row("812", "800", "Verification fee", L.verification, true),
-    row("1101", "1100", "Title search and exam", T.titleSearch, false),
-    row("1101", "1100", "Wire and notary", T.wireNotary, false),
-    row("1102", "1100", "Settlement or closing fee", T.settlementFee, true),
-    row("1103", "1100", "Owner's title insurance", null, false, "ownersTitle"),
-    row("1104", "1100", "Lender's title insurance", null, false, "lendersTitle"),
-    row("1202", "1200", "Recording fees", T.recordingFee, false),
-    row("1205", "1200", "State tax/stamps", null, false, "stateTaxes"),
+    row("801", "800", "Underwriting Fee", L.underwriting, true),
+    row("801", "800", "Processing Fee", L.processing, true),
+    row("804", "800", "Appraisal Fee", L.appraisal, false),
+    row("805", "800", "Credit Report", L.creditReport, false),
+    row("806", "800", "Tax Service", L.taxService, true),
+    row("807", "800", "Flood Certification", L.floodCert, true),
+    row("812", "800", "Verification Fee", L.verification, true),
+    row("1101", "1100", "Title Search and Exam", T.titleSearch, false),
+    row("1101", "1100", "Wire and Notary", T.wireNotary, false),
+    row("1102", "1100", "Settlement or Closing Fee", T.settlementFee, true),
+    row("1103", "1100", "Owner's Title Insurance", null, false, "ownersTitle"),
+    row("1104", "1100", "Lender's Title Insurance", null, false, "lendersTitle"),
+    row("1202", "1200", "Recording Fees", T.recordingFee, false),
+    row("1205", "1200", "State Tax/Stamps", null, false, "stateTaxes"),
   ];
 }
 
@@ -104,7 +105,11 @@ export function applyAutoDefaults(draft) {
   if (auto.interestDays && closing) inputs.interestDays = prepaidInterestDaysFor(closing);
   if (auto.taxReserveMonths && closing) inputs.taxReserveMonths = taxReserveMonthsFor(state, county, Number(closing.slice(5, 7)));
   if (auto.insuranceMonthly) inputs.insuranceMonthly = roundCents((insuranceAnnualFor(salesPrice / 100) * 100) / 12);
-  if (auto.taxMonthly) inputs.taxMonthly = roundCents((Math.round((salesPrice / 100) * propertyTaxRateFor(state, county)) * 100) / 12);
+  // A subdivision with its own tax rate replaces the county rate (owner,
+  // 2026-12-31): price x assessment ratio x city + county rate, by the month.
+  const st = draft.subdivisionTax;
+  if (auto.taxMonthly && st && st.taxRatePct > 0) inputs.taxMonthly = subdivisionTaxCents(salesPrice, st.assessmentRatioPct, st.taxRatePct).monthly;
+  else if (auto.taxMonthly) inputs.taxMonthly = roundCents((Math.round((salesPrice / 100) * propertyTaxRateFor(state, county)) * 100) / 12);
   if (draft.waiveEscrows && canWaiveEscrows(inputs)) {
     inputs.insuranceReserveMonths = 0;
     inputs.taxReserveMonths = 0;

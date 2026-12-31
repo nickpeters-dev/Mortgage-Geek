@@ -89,7 +89,17 @@ export function MoneyCell({ ariaLabel, cents, onChange, allowNegative = false })
 }
 
 const numFormat = (v) => (v === 0 || v ? String(v) : "");
-export function NumberField({ label, value, onChange, hint, style, min = 0, max = 1e9, integer = false }) {
+// With `decimals`, the field always shows that many places once you leave it
+// (a rate as 6.500, a down payment as 3.50), with commas past 999.
+const fixedFormats = {};
+const fixedFormat = (decimals) => {
+  if (!fixedFormats[decimals]) {
+    const f = new Intl.NumberFormat("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    fixedFormats[decimals] = (v) => (v === 0 || v ? f.format(Number(v)) : "");
+  }
+  return fixedFormats[decimals];
+};
+export function NumberField({ label, value, onChange, hint, style, min = 0, max = 1e9, integer = false, decimals = null }) {
   const id = useId();
   const parse = (t) => {
     if (String(t).trim() === "") return 0;
@@ -99,20 +109,20 @@ export function NumberField({ label, value, onChange, hint, style, min = 0, max 
   };
   return (
     <Field label={label} hint={hint} id={id} style={style}>
-      <NumericInput id={id} value={value} format={numFormat} parse={parse} onChange={onChange} />
+      <NumericInput id={id} value={value} format={decimals === null ? numFormat : fixedFormat(decimals)} parse={parse} onChange={onChange} />
     </Field>
   );
 }
 
 // Bare number input for table rows (months, days, percents), labelled by aria-label.
-export function NumberCell({ ariaLabel, value, onChange, min = 0, max = 1e9, integer = false, style }) {
+export function NumberCell({ ariaLabel, value, onChange, min = 0, max = 1e9, integer = false, style, decimals = null }) {
   const parse = (t) => {
     if (String(t).trim() === "") return 0;
     const n = Number(String(t).replace(/[%,\s]/g, ""));
     if (!Number.isFinite(n) || n < min || n > max) return null;
     return integer ? Math.round(n) : n;
   };
-  return <NumericInput ariaLabel={ariaLabel} value={value} format={numFormat} parse={parse} onChange={onChange} style={style} />;
+  return <NumericInput ariaLabel={ariaLabel} value={value} format={decimals === null ? numFormat : fixedFormat(decimals)} parse={parse} onChange={onChange} style={style} />;
 }
 
 export function CheckField({ label, checked, onChange }) {

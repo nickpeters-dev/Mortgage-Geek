@@ -6,7 +6,7 @@
 //
 // Pure data and small lookups: no React, no network.
 
-import { fhaMiRate } from "../../../utils/mortgageMath.js";
+import { fhaMiRate, conventionalMiRate } from "../../../utils/mortgageMath.js";
 
 export const QUOTE_ENGINE_VERSION = "1.4.0";
 
@@ -20,8 +20,8 @@ export const USDA_TERM_YEARS = 30;
 // bought-down year. The cost is 12 months of the gap between the note-rate
 // payment and each lower payment, both figured on the full loan and term.
 export const BUYDOWNS = {
-  "2-1": { label: "2-1 buydown", steps: [2, 1] },
-  "3-2-1": { label: "3-2-1 buydown", steps: [3, 2, 1] },
+  "2-1": { label: "2-1 Buydown", steps: [2, 1] },
+  "3-2-1": { label: "3-2-1 Buydown", steps: [3, 2, 1] },
 };
 export const BUYDOWN_PAYERS = ["seller", "buyer"];
 
@@ -51,8 +51,11 @@ export const PROGRAM_RATES = {
     lastVerified: "2026-12-27",
   },
   Conventional: {
-    // The MI factor is typed per quote (it depends on credit score and the MI
-    // company). MI stops when the scheduled balance reaches 78% of the price.
+    // Starting MI factor for the editor: the public calculator's tiers by down
+    // payment (0.52 under 5%, 0.37 at 5%, 0.27 at 10%, none at 20%). It can be
+    // typed over with the MI company's quote; the quote stores the factor used.
+    // MI stops when the scheduled balance reaches 78% of the price.
+    miFactorPct: ({ downPaymentPct }) => conventionalMiRate(downPaymentPct),
     miStopLtv: 0.78,
     source: "Homeowners Protection Act of 1998 (automatic termination at 78%)",
     lastVerified: "2026-12-27",
@@ -100,10 +103,10 @@ export function sellerCreditLimitCents({ program, salesPrice, baseLoan, closingC
 // Prepaids (900) and escrow reserves (1000) are calculated, not fee rows; the
 // printout numbers them with PREPAID_LINES.
 export const FEE_SECTIONS = [
-  { id: "800", label: "800. Items payable in connection with the loan", first: 801, last: 835 },
-  { id: "1100", label: "1100. Title charges", first: 1101, last: 1199 },
-  { id: "1200", label: "1200. Government recording and transfer charges", first: 1201, last: 1299 },
-  { id: "1300", label: "1300. Additional settlement charges", first: 1301, last: 1399 },
+  { id: "800", label: "800. Items Payable in Connection with the Loan", first: 801, last: 835 },
+  { id: "1100", label: "1100. Title Charges", first: 1101, last: 1199 },
+  { id: "1200", label: "1200. Government Recording and Transfer Charges", first: 1201, last: 1299 },
+  { id: "1300", label: "1300. Additional Settlement Charges", first: 1301, last: 1399 },
 ];
 export const FEE_SECTION_IDS = FEE_SECTIONS.map((s) => s.id);
 
@@ -120,14 +123,36 @@ export const upfrontLine = (program) => PREPAID_LINES[`upfront${program}`] || nu
 
 // Upfront fee label by program, for the editor and the printout.
 export function upfrontLabel(program) {
-  if (program === "FHA") return "FHA upfront mortgage insurance";
-  if (program === "VA") return "VA funding fee";
-  if (program === "USDA") return "USDA upfront guarantee fee";
+  if (program === "FHA") return "FHA Upfront Mortgage Insurance";
+  if (program === "VA") return "VA Funding Fee";
+  if (program === "USDA") return "USDA Upfront Guarantee Fee";
   return null;
 }
 export function monthlyMiLabel(program) {
-  if (program === "FHA") return "FHA mortgage insurance";
-  if (program === "USDA") return "USDA annual fee";
-  if (program === "Conventional") return "Mortgage insurance";
+  if (program === "FHA") return "FHA Mortgage Insurance";
+  if (program === "USDA") return "USDA Annual Fee";
+  if (program === "Conventional") return "Mortgage Insurance";
   return null;
+}
+
+// Residential (owner-occupied) assessment ratios, percent of market value, for
+// the states the Cash to Close tool covers in detail (owner, 2026-12-31). A
+// subdivision's taxes = price x assessment ratio x the city + county rate.
+// Other states start at 100% (rate applied to market value); the field on the
+// subdivision form is editable either way.
+export const ASSESSMENT_RATIO_PCT = {
+  TN: 25, // Tenn. Code Ann. 67-5-801 (residential property, 25%)
+  GA: 40, // O.C.G.A. 48-5-7 (40% of fair market value)
+  MS: 10, // Miss. Code Ann. 27-35-4 (Class I, owner-occupied residential, 10%)
+  AL: 10, // Ala. Code 40-8-1 (Class III, residential, 10%)
+  KY: 100, // Ky. Const. 172; KRS 132.690 (assessed at fair cash value)
+};
+export const ASSESSMENT_RATIO_SOURCE_CHECKED = "2026-12-31";
+export const assessmentRatioFor = (state) => ASSESSMENT_RATIO_PCT[state] ?? 100;
+
+// Monthly property tax in cents for a subdivision's rate: price x ratio x rate,
+// to the cent a year, then one twelfth to the cent.
+export function subdivisionTaxCents(priceCents, assessmentRatioPct, taxRatePct) {
+  const annual = Math.round((Number(priceCents) || 0) * (Number(assessmentRatioPct) || 0) * (Number(taxRatePct) || 0) / 10000);
+  return { annual, monthly: Math.round(annual / 12) };
 }
