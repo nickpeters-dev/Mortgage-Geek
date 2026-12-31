@@ -192,6 +192,17 @@ function Sheet({ record, customer, density }) {
     { key: "c", tag: "c", label: "Paid by others (seller)", value: othersPaid },
     { key: "abc", tag: "a+b+c", label: "Total closing costs, line F", value: r.lines.F, strong: true, rule: true },
   ];
+  // The cash to close formula (owner, 2026-12-31; design B of three mocks):
+  // Down Payment + Closing Costs - Credits, with the amounts, so the customer
+  // sees where the big number comes from. Closing Costs are the costs due at
+  // closing: line F plus points, less the upfront fee financed into the loan,
+  // which is (a) + (c) + points. Credits are line N. "Other" (improvements,
+  // land, payoffs, other new loans, or an override) is the remainder, shown
+  // only when it is not zero, so the terms always add up to cash to close.
+  const ccDown = r.downPayment;
+  const ccCosts = r.lines.F + r.lines.G - (r.upfrontMiFinanced || 0);
+  const ccCredits = r.lines.N;
+  const ccOther = r.cashToClose - ccDown - ccCosts + ccCredits;
   const buydownRows = r.buydownSchedule && r.buydownSchedule.length ? [
     { heading: `With the ${inp.buydown} buydown` },
     ...r.buydownSchedule.map((y, i) => ({ key: `y${y.year}`, label: i === r.buydownSchedule.length - 1 ? `Year ${y.year} and after (${pct(y.ratePct)})` : `Year ${y.year} (${pct(y.ratePct)})`, value: y.monthlyPayment, strong: i === 0 })),
@@ -361,6 +372,14 @@ function Sheet({ record, customer, density }) {
         <div style={bigBox}>
           <div style={bigLabel}>{cashLabel}</div>
           <div style={bigNum}>{money(Math.abs(r.cashToClose))}</div>
+          <div data-testid="ctc-formula" aria-label="How cash to close is figured" style={{ display: "flex", alignItems: "center", margin: "1pt 0 5pt" }}>
+            <FormulaTile label="Down Payment" value={ccDown} />
+            <FormulaOp>+</FormulaOp>
+            <FormulaTile label="Closing Costs" value={ccCosts} sub={r.lines.G ? "(a) + (c) + points" : "(a) + (c)"} />
+            {ccOther !== 0 && <><FormulaOp>{ccOther > 0 ? "+" : "\u2212"}</FormulaOp><FormulaTile label="Other" value={Math.abs(ccOther)} /></>}
+            <FormulaOp>{"\u2212"}</FormulaOp>
+            <FormulaTile label="Credits" value={ccCredits} sub="Seller and other" />
+          </div>
           <MoneyTable d={d} rows={costRows} />
         </div>
       </div>
@@ -401,6 +420,20 @@ function Sheet({ record, customer, density }) {
       </tfoot>
     </table>
   );
+}
+
+// One term of the cash to close formula: a light tile with its amount.
+function FormulaTile({ label, value, sub }) {
+  return (
+    <div style={{ flex: 1, minWidth: 0, background: P.cream, border: `0.75pt solid ${P.creamDark}`, borderRadius: "3pt", padding: "2.5pt 3pt", textAlign: "center" }}>
+      <div style={{ fontSize: "6.5pt", fontWeight: 800, letterSpacing: "0.05em", textTransform: "uppercase", color: P.textLight, whiteSpace: "nowrap" }}>{label}</div>
+      <div style={{ fontSize: "10pt", fontWeight: 800, color: P.text, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{money(value)}</div>
+      {sub && <div style={{ fontSize: "6.5pt", color: P.textLight, whiteSpace: "nowrap" }}>{sub}</div>}
+    </div>
+  );
+}
+function FormulaOp({ children }) {
+  return <div aria-hidden="true" style={{ fontSize: "13pt", fontWeight: 800, color: P.gold, padding: "0 2.5pt" }}>{children}</div>;
 }
 
 // Offscreen, invisible copies at print width, used only to measure height.
