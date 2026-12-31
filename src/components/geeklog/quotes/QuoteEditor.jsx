@@ -55,6 +55,10 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
   const setInput = (k, v) => setDraft((d) => ({ ...d, inputs: { ...d.inputs, [k]: v } }));
   const setLoc = (k, v) => setDraft((d) => ({ ...d, location: { ...d.location, [k]: v } }));
   const setTop = (k, v) => setDraft((d) => ({ ...d, [k]: v }));
+  // A new closing date recalculates the values that depend on it (days of
+  // interest, tax reserve months), even if they were typed over or the quote
+  // was duplicated (owner, 2026-12-31).
+  const setClosingDate = (v) => setDraft((d) => ({ ...d, closingDate: v, auto: { ...d.auto, interestDays: true, taxReserveMonths: true } }));
   const setOverride = (k, v) => setDraft((d) => {
     const o = { ...d.overrides };
     if (v === undefined) delete o[k]; else o[k] = v;
@@ -111,7 +115,6 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
   const removeCredit = (id) => setInput("customCredits", inp.customCredits.filter((c) => c.id !== id));
 
   const unnamedFee = inp.fees.some((f) => !f.name.trim()) || inp.customCredits.some((c) => !c.name.trim());
-  const canSave = isTemplate ? !!templateName.trim() && !unnamedFee : calc.checks.canSave && !unnamedFee;
 
   const save = async () => {
     if (!canSave || busy) return;
@@ -156,6 +159,8 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
   const overMax = lump > r.maxSellerCredit;
   const maxNeeded = overMax || (paidDelta > 0 && lump > 0) || paidDelta < 0;
   const maxTarget = Math.max(0, Math.min(lump - paidDelta, r.maxSellerCredit));
+  // A lit Max seller credit button blocks Save and Print: click it first (owner, 2026-12-31).
+  const canSave = isTemplate ? !!templateName.trim() && !unnamedFee : calc.checks.canSave && !unnamedFee && !maxNeeded;
   const applyMaxSellerCredit = () => {
     setInput("sellerCredit", maxNeeded ? maxTarget : r.maxSellerCredit);
     setSellerPaidApplied(sellerPaidNow);
@@ -208,7 +213,7 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
           <div style={{ ...grid(3), marginTop: 10 }}>
             <DateField label="Quote date" value={draft.quoteDate} onChange={(v) => setTop("quoteDate", v)} />
             <DateField label="Good through" value={draft.goodThrough} onChange={(v) => setTop("goodThrough", v)} />
-            <DateField label="Estimated closing date" value={draft.closingDate} onChange={(v) => setTop("closingDate", v)} />
+            <DateField label="Estimated closing date" value={draft.closingDate} onChange={setClosingDate} />
           </div>
         )}
       </Section>
@@ -437,6 +442,7 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
         </div>
       </div>
       {error && <div role="alert" style={{ fontFamily: FF.body, fontSize: 13.5, color: T.redLiftHi, border: `1px solid ${T.redLiftLine}`, borderRadius: 8, padding: "8px 12px", marginBottom: 12 }}>{error}</div>}
+      {!isTemplate && maxNeeded && <div role="status" style={{ ...hintStyle, color: T.amber, fontWeight: 700, marginBottom: 10 }}>Click Max Seller Credit (under Credits) before saving.</div>}
       {unnamedFee && <div style={{ ...hintStyle, color: T.amber, marginBottom: 10 }}>Every fee and credit needs a name before saving.</div>}
       {isTemplate ? (
         <div style={{ maxWidth: 900 }}>{left}</div>
@@ -444,7 +450,7 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.35fr) minmax(360px, 1fr)", gap: 20, alignItems: "start" }}>
           {left}
           <aside aria-label="Live summary" style={{ position: "sticky", top: 12, background: T.surface, border: `1px solid ${T.line}`, borderRadius: 12, padding: 14, maxHeight: "calc(100vh - 24px)", overflowY: "auto" }}>
-            <QuoteSummary program={inp.program} results={calc.results} checks={calc.checks} overrides={draft.overrides} onOverride={setOverride} />
+            <QuoteSummary program={inp.program} ratePct={inp.ratePct} results={calc.results} checks={calc.checks} overrides={draft.overrides} onOverride={setOverride} />
           </aside>
         </div>
       )}

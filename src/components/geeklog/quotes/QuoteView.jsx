@@ -134,7 +134,7 @@ export function QuoteView({ record, initialCustomer, autoPrint = false, onBack, 
           </Section>
         </div>
         <aside aria-label="Saved summary" style={{ background: T.surface, border: `1px solid ${T.line}`, borderRadius: 12, padding: 14 }}>
-          <QuoteSummary program={opt.inputs.program} results={opt.results} readOnly />
+          <QuoteSummary program={opt.inputs.program} ratePct={opt.inputs.ratePct} results={opt.results} readOnly />
         </aside>
       </div>
 

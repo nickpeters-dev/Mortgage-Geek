@@ -53,6 +53,9 @@ function Row({ label, value, display, okey, overrides, onOverride, readOnly, str
   );
 }
 
+const tileLabel = { fontFamily: FF.body, fontSize: 11.5, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: T.dim };
+const tileNum = { fontFamily: FF.serif, fontSize: 30, lineHeight: 1.1, fontVariantNumeric: "tabular-nums" };
+
 function Block({ title, children }) {
   return (
     <div style={{ marginBottom: 14 }}>
@@ -62,13 +65,24 @@ function Block({ title, children }) {
   );
 }
 
-export function QuoteSummary({ program, results: r, checks, overrides = {}, onOverride = () => {}, readOnly = false }) {
+export function QuoteSummary({ program, ratePct, results: r, checks, overrides = {}, onOverride = () => {}, readOnly = false }) {
   const p = { overrides, onOverride, readOnly };
   const up = upfrontLabel(program);
   const mi = monthlyMiLabel(program);
   const cashLabel = r.cashToClose < 0 ? "Cash to borrower" : "Cash to close";
   return (
     <div>
+      {/* Rate and APR first, APR in its own aqua tile so the eye finds it (owner, 2026-12-31). */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1.15fr", gap: 8, marginBottom: 10 }}>
+        <div data-testid="rate-tile" style={{ background: T.bg1, border: `1px solid ${T.line}`, borderRadius: 10, padding: "8px 12px" }}>
+          <div style={tileLabel}>Interest Rate</div>
+          <div style={{ ...tileNum, color: T.cream }}>{Number.isFinite(Number(ratePct)) ? pct(Number(ratePct)) : ""}</div>
+        </div>
+        <div role="group" aria-label="APR" data-testid="apr-tile" style={{ background: T.whaleWash, border: `1.5px solid ${T.whaleWashLine}`, borderRadius: 10, padding: "8px 12px" }}>
+          <div style={{ ...tileLabel, color: T.whale }}>APR{Object.prototype.hasOwnProperty.call(overrides || {}, "apr") ? " (Overridden)" : ""}</div>
+          <div style={{ ...tileNum, color: T.cream }}>{pct(r.apr)}</div>
+        </div>
+      </div>
       <section aria-label="Total monthly payment" style={{ background: T.greenWash, border: `1.5px solid ${T.greenWashLine}`, borderRadius: 12, padding: "12px 14px", marginBottom: 12 }}>
         <div style={{ fontFamily: FF.body, fontSize: 12, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: T.dim }}>Total monthly payment</div>
         <div style={{ fontFamily: FF.serif, fontSize: 34, color: T.cream, fontVariantNumeric: "tabular-nums", lineHeight: 1.15, marginBottom: 6 }}>{money(r.monthlyPayment)}</div>
