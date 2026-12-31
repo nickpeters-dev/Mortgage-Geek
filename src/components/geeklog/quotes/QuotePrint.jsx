@@ -218,7 +218,7 @@ function Sheet({ record, customer, density }) {
   const L802 = PREPAID_LINES.points;
   const prepaidRows = [
     { line: L.perDiem, label: `Prepaid Interest (${r.interestDays} Days at ${money(r.perDiem)} per Day)`, value: r.prepaidInterest },
-    { line: L.insurancePrepaid, label: `Homeowners Insurance Premium (${inp.insurancePrepaidMonths} Months)`, value: r.insurancePrepaid },
+    { line: L.insurancePrepaid, label: `Homeowners Insurance (${inp.insurancePrepaidMonths} Months)`, value: r.insurancePrepaid },
     { line: L.taxPrepaid, label: `Property Taxes Prepaid (${inp.taxPrepaidMonths} Months)`, value: r.taxPrepaid },
     { line: L.insuranceReserve, label: `Homeowners Insurance Reserve (${inp.insuranceReserveMonths} Months)`, value: r.insuranceReserve },
     { line: L.taxReserve, label: `Property Tax Reserve (${inp.taxReserveMonths} Months)`, value: r.taxReserve },
@@ -258,7 +258,7 @@ function Sheet({ record, customer, density }) {
     blocks.push({
       key: "upfront", title: up, numbered: true, totalLabel: `${up} Subtotal`, total: r.upfrontMi,
       rows: [
-        { line: upfrontLine(program), label: `${up} (${r.upfrontPct}% of the Base Loan)`, value: r.upfrontMi },
+        { line: upfrontLine(program), label: `${up} (${r.upfrontPct}%)`, value: r.upfrontMi },
         ...(r.upfrontMiFinanced > 0 ? [{ label: "Financed into the Loan Amount", value: r.upfrontMiFinanced, note: "(in line I)" }] : []),
         ...(r.upfrontMiFinanced > 0 && r.upfrontMiCash > 0 ? [{ label: "Paid at Closing", value: r.upfrontMiCash }] : []),
       ],
@@ -375,10 +375,10 @@ function Sheet({ record, customer, density }) {
           <div data-testid="ctc-formula" aria-label="How cash to close is figured" style={{ display: "flex", alignItems: "center", margin: "1pt 0 5pt" }}>
             <FormulaTile label="Down Payment" value={ccDown} />
             <FormulaOp>+</FormulaOp>
-            <FormulaTile label="Closing Costs" value={ccCosts} sub={r.lines.G ? "(a) + (c) + points" : "(a) + (c)"} />
+            <FormulaTile label="Closing Costs" tag={r.lines.G ? "(a)+(c)+pts" : "(a)+(c)"} value={ccCosts} />
             {ccOther !== 0 && <><FormulaOp>{ccOther > 0 ? "+" : "\u2212"}</FormulaOp><FormulaTile label="Other" value={Math.abs(ccOther)} /></>}
             <FormulaOp>{"\u2212"}</FormulaOp>
-            <FormulaTile label="Credits" value={ccCredits} sub="Seller and other" />
+            <FormulaTile label="Credits" value={ccCredits} />
           </div>
           <MoneyTable d={d} rows={costRows} />
         </div>
@@ -423,12 +423,13 @@ function Sheet({ record, customer, density }) {
 }
 
 // One term of the cash to close formula: a light tile with its amount.
-function FormulaTile({ label, value, sub }) {
+function FormulaTile({ label, tag, value }) {
   return (
     <div style={{ flex: 1, minWidth: 0, background: P.cream, border: `0.75pt solid ${P.creamDark}`, borderRadius: "3pt", padding: "2.5pt 3pt", textAlign: "center" }}>
-      <div style={{ fontSize: "6.5pt", fontWeight: 800, letterSpacing: "0.05em", textTransform: "uppercase", color: P.textLight, whiteSpace: "nowrap" }}>{label}</div>
+      <div style={{ fontSize: "6.5pt", fontWeight: 800, letterSpacing: "0.05em", color: P.textLight, whiteSpace: "nowrap" }}>
+        <span style={{ textTransform: "uppercase" }}>{label}</span>{tag && <span style={{ color: P.gold, letterSpacing: 0, marginLeft: "2pt" }}>{tag}</span>}
+      </div>
       <div style={{ fontSize: "10pt", fontWeight: 800, color: P.text, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{money(value)}</div>
-      {sub && <div style={{ fontSize: "6.5pt", color: P.textLight, whiteSpace: "nowrap" }}>{sub}</div>}
     </div>
   );
 }
