@@ -218,3 +218,38 @@ test("subdivision rows move to the next open 1300 line when the worksheet line i
   const d = applySubdivision(base, SUB1, ids());
   assert.deepEqual(d.inputs.fees.filter((f) => f.name.startsWith("HOA")).map((f) => f.line), ["1311", "1312", "1313"]);
 });
+
+// Subdivision property tax (owner, 2026-12-31): price x assessment ratio x the
+// city + county rate. Expected values worked by hand:
+// $300,000 x 25% = $75,000 assessed; x 2.8031% = $2,102.325 -> $2,102.33 a
+// year; / 12 = $175.194 -> $175.19 a month. At $400,000: $2,803.10 a year,
+// $233.5916 -> $233.59 a month.
+test("subdivision tax: ratio table, the $300,000 check, and the editor's monthly taxes follow the price", async () => {
+  const { assessmentRatioFor, subdivisionTaxCents, PROGRAM_RATES } = await import("../src/components/geeklog/quotes/quoteConfig.js");
+  const { applyAutoDefaults } = await import("../src/components/geeklog/quotes/quoteDefaults.js");
+  assert.deepEqual(["TN", "GA", "MS", "AL", "KY", "CA"].map(assessmentRatioFor), [25, 40, 10, 10, 100, 100]);
+  assert.deepEqual(subdivisionTaxCents(30000000, 25, 2.8031), { annual: 210233, monthly: 17519 });
+  const sub = { ...SUB1, assessmentRatioPct: 25, taxRatePct: 2.8031 };
+  assert.equal(validate(sub, SUBDIVISION_SCHEMA, "subdivision"), null);
+  const d = applySubdivision(blankDraft("2026-12-31"), sub, ids());
+  assert.deepEqual(d.subdivisionTax, { assessmentRatioPct: 25, taxRatePct: 2.8031 });
+  assert.equal(d.auto.taxMonthly, true);
+  d.inputs.salesPrice = 30000000;
+  assert.equal(applyAutoDefaults(d).inputs.taxMonthly, 17519);
+  d.inputs.salesPrice = 40000000;
+  assert.equal(applyAutoDefaults(d).inputs.taxMonthly, 23359);
+  // None puts the county rate back.
+  const off = applySubdivision(d, null, ids());
+  assert.equal(off.subdivisionTax, null);
+  assert.notEqual(applyAutoDefaults(off).inputs.taxMonthly, 23359);
+  // A subdivision without a rate keeps the county rate.
+  assert.equal(applySubdivision(blankDraft("2026-12-31"), SUB1, ids()).subdivisionTax, null);
+  // Conventional MI starts from the calculator's tiers.
+  assert.deepEqual([3, 5, 10, 19.99, 20].map((p) => PROGRAM_RATES.Conventional.miFactorPct({ downPaymentPct: p })), [0.52, 0.37, 0.27, 0.27, 0]);
+});
+
+test("the purchase agreement seller credit is saved with a quote and never in the printout's fields", () => {
+  assert.ok(QUOTE_INPUT_KEYS.includes("contractSellerCredit"));
+  assert.ok(!TEMPLATE_INPUT_KEYS.includes("contractSellerCredit"));
+  assert.ok("contractSellerCredit" in QUOTE_INPUT_FIELDS);
+});
