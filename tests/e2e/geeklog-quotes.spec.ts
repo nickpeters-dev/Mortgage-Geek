@@ -147,7 +147,8 @@ async function enterFixture1(page: Page) {
     if (sp) await f(`Seller-paid, ${tag}`).check();
     if (fc) await f(`Finance charge, ${tag}`).check();
   }
-  await f("L. Seller credit (one total)").fill("5000");
+  // As the worksheet: $3,755 seller credit + $1,245 seller-paid fees = line L $5,000.
+  await f("Seller credit (other costs)").fill("3755");
   await f("Earnest money").click(); // blur the last field
 }
 
@@ -188,12 +189,12 @@ test("Fixture 1 through the UI, save and print, reopen, duplicate, templates, pr
   const ipc = page.getByRole("status", { name: "IPC limit" });
   await expect(ipc).toContainText("IPC limit (FHA): 6% of the price");
   await expect(ipc).toContainText("$24,900.00");
-  await page.getByLabel("L. Seller credit (one total)", { exact: true }).fill("25000");
+  await page.getByLabel("Seller credit (other costs)", { exact: true }).fill("25000");
   await page.getByLabel("Earnest money", { exact: true }).click();
   await expect(ipc).toContainText("Save and Print are blocked");
   await expect(page.getByText(/Blocks saving: Seller credit .* IPC limit/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Save and Print" })).toBeDisabled();
-  await page.getByLabel("L. Seller credit (one total)", { exact: true }).fill("5000");
+  await page.getByLabel("Seller credit (other costs)", { exact: true }).fill("3755");
   await page.getByLabel("Earnest money", { exact: true }).click();
   await expect(page.getByRole("button", { name: "Save and Print" })).toBeEnabled();
 
@@ -515,7 +516,7 @@ test("Lender credit in % or $, line 802 boxed and always printed, prepaids in th
   await expect(line802).toContainText("$0.00");
   await expect(printRoot.getByText("Lender credit (line 802b)")).toBeVisible();
   await expect(printRoot.getByText(/note rate/)).toHaveCount(0);
-  await expect(printRoot.getByText("Total monthly payment", { exact: true })).toBeVisible();
+  await expect(printRoot.getByText("Total Estimated Monthly Payment", { exact: true })).toBeVisible();
   // The disclosure box is about 25% shorter than before (83px), the first line still 12pt.
   const boxHeight = await printRoot.getByTestId("disclosure-box").evaluate((el) => el.getBoundingClientRect().height);
   expect(boxHeight).toBeLessThan(83 * 0.8);
@@ -523,5 +524,79 @@ test("Lender credit in % or $, line 802 boxed and always printed, prepaids in th
   const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
   expect(pdfPages(pdf), "Legal printout pages").toBe(1);
   if (process.env.QUOTE_PDF_OUT) (await import("node:fs")).writeFileSync(process.env.QUOTE_PDF_OUT.replace(/\.pdf$/, "-802.pdf"), pdf);
+  await page.emulateMedia({ media: "screen" });
+});
+
+test("Max seller credit: lights up for new seller-paid items and for too much credit; (a), (b), (c) print", async ({ page }) => {
+  test.setTimeout(120_000);
+  await mockGeekLog(page);
+  await openQuotes(page);
+  await page.getByRole("button", { name: "New Quote" }).click();
+  await page.getByRole("menuitem", { name: "Start blank" }).click();
+  const f = (label: string) => page.getByLabel(label, { exact: true });
+  const blur = () => f("Earnest money").click();
+  const money = (t: string) => Number(t.replace(/[$,]/g, ""));
+  await f("Rate (%)").fill("6.5");
+  await f("Sales price").fill("400000");
+  await f("Seller credit (other costs)").fill("5000");
+  await blur();
+  const btn = page.getByRole("button", { name: "Max seller credit" });
+  await expect(btn).toHaveAttribute("data-attention", "false");
+
+  // Mark the appraisal seller-paid: the button lights; one click takes it off
+  // the seller credit, so line L (the seller's total) stays $5,000.
+  const s800 = "800. Items payable in connection with the loan";
+  await expect(f(`Fee name, ${s800}, row 3`)).toHaveValue("Appraisal fee");
+  const appraisal = Number(await f(`Amount, ${s800}, row 3`).inputValue());
+  await f(`Seller-paid, ${s800}, row 3`).check();
+  await expect(btn).toHaveAttribute("data-attention", "true");
+  await expect(page.locator("#max-credit-why")).toContainText("Seller-paid items changed by");
+  if (process.env.QUOTE_SHOTS) {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await btn.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.QUOTE_SHOTS}/editor-max-credit.png` });
+  }
+  await btn.click();
+  await expect(f("Seller credit (other costs)")).toHaveValue((5000 - appraisal).toFixed(2));
+  await expect(btn).toHaveAttribute("data-attention", "false");
+  await expect(page.getByLabel("Line L")).toContainText("Line L $5,000.00");
+
+  // Seller-paid points do the same.
+  await f("Discount points (%)").fill("0.5");
+  await blur();
+  const points = money(await f("Discount points ($)").innerText());
+  await f("Discount points seller-paid").check();
+  await expect(btn).toHaveAttribute("data-attention", "true");
+  await btn.click();
+  await expect(f("Seller credit (other costs)")).toHaveValue((5000 - appraisal - points).toFixed(2));
+  await expect(page.getByLabel("Line L")).toContainText("Line L $5,000.00");
+
+  // Too much credit blocks saving until the button lowers it to the most allowed.
+  await f("Seller credit (other costs)").fill("90000");
+  await blur();
+  await expect(btn).toHaveAttribute("data-attention", "true");
+  await expect(page.getByText(/Blocks saving: Seller, lender and other credits .* more than the costs they can pay at closing/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save and Print" })).toBeDisabled();
+  await btn.click();
+  await expect(btn).toHaveAttribute("data-attention", "false");
+  await expect(page.getByRole("button", { name: "Save and Print" })).toBeEnabled();
+  await expect(page.locator("#max-credit-why")).toContainText("Most allowed");
+
+  await page.getByRole("button", { name: "Save and Print" }).click();
+  await expect(page.getByRole("heading", { name: /Quote Q-0001/ })).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  const printRoot = page.locator(".mgq-print-root");
+  for (const tag of ["(a)", "(b)", "(c)"]) await expect(printRoot.getByText(tag, { exact: true }).first(), tag).toBeVisible();
+  await expect(printRoot.getByText("Borrower-paid, financed into the loan").first()).toBeVisible();
+  await expect(printRoot.getByText("Seller-paid discount points (line 802e)")).toBeVisible();
+  await expect(printRoot.getByTestId("line-802")).toContainText("(line G, seller-paid)");
+  await expect(printRoot.getByText("Total Estimated Monthly Payment", { exact: true })).toBeVisible();
+  // Worksheet order: insurance and taxes before mortgage insurance.
+  const text = await printRoot.innerText();
+  expect(text.indexOf("Homeowners insurance")).toBeLessThan(text.indexOf("FHA mortgage insurance"));
+  expect(text.indexOf("Property taxes")).toBeLessThan(text.indexOf("FHA mortgage insurance"));
+  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  expect(pdfPages(pdf), "Legal printout pages").toBe(1);
+  if (process.env.QUOTE_PDF_OUT) (await import("node:fs")).writeFileSync(process.env.QUOTE_PDF_OUT.replace(/\.pdf$/, "-abc.pdf"), pdf);
   await page.emulateMedia({ media: "screen" });
 });

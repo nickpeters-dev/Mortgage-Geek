@@ -64,6 +64,7 @@ export const TEMPLATE_INPUT_FIELDS = {
   customCredits: S.arr(CREDIT, 20),
   buydown: S.oneOf(["none", "2-1", "3-2-1"]),
   buydownPaidBy: S.oneOf(["seller", "buyer"]),
+  sellerCreditBasis: S.oneOf(["lump"]),
 };
 
 // Inputs a saved quote keeps: the template's, plus the scenario's amounts,
@@ -73,6 +74,7 @@ export const QUOTE_INPUT_FIELDS = {
   ratePct: S.num(0, 25),
   salesPrice: cents(),
   pointsPct: S.num(-10, 10),
+  pointsSellerPaid: S.bool(),
   improvements: cents(),
   land: cents(),
   refinancePayoff: cents(),
@@ -108,7 +110,7 @@ export const RESULT_FIELDS = {
   sectionSubtotals: S.obj(Object.fromEntries(SECTIONS.map((s) => [s, S.int()]))),
   sellerPaidFees: S.int(), lines: S.obj(LINE_FIELDS), cashToClose: S.int(),
   prepaidFinanceCharges: S.int(), amountFinanced: S.int(), apr: S.num(0, 50),
-  buydownCost: S.int(), lenderCredit: S.int(), lenderCreditPct: S.num(0, 100), buydownLine: S.str(4, /^\d{4}$/), buydownSellerCredit: S.int(),
+  buydownCost: S.int(), lenderCredit: S.int(), lenderCreditPct: S.num(0, 100), sellerPaidPoints: S.int(), creditsCanPay: S.int(), maxSellerCredit: S.int(), buydownLine: S.str(4, /^\d{4}$/), buydownSellerCredit: S.int(),
   buydownSchedule: S.arr(S.obj({ year: S.int(1, 10), ratePct: S.num(0, 25), pi: S.int(), monthlyPayment: S.int() }, ["year", "ratePct", "pi", "monthlyPayment"]), 4),
 };
 

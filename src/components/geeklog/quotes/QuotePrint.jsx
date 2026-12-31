@@ -100,6 +100,7 @@ function MoneyTable({ rows, totalLabel, total, totalNote, numbered = false, d, f
             {numbered && <td style={{ ...cell, whiteSpace: "nowrap", fontWeight: 700, color: P.textLight, fontVariantNumeric: "tabular-nums" }}>{r.line || ""}</td>}
             <td style={{ ...cell, paddingRight: "6pt", ...(r.sub ? { paddingLeft: r.letterless ? 0 : "12pt", fontSize: d.note, color: P.textLight } : {}), ...(r.strong ? { fontWeight: 800 } : {}) }}>
               {r.letter && <span style={{ display: "inline-block", width: "12pt", fontWeight: 700, color: P.textLight }}>{r.letter}</span>}
+              {r.tag && <span style={{ fontWeight: 800, color: P.gold, marginRight: "4pt" }}>({r.tag})</span>}
               {r.label}
               {r.note && <span style={{ color: P.textLight, fontSize: d.note }}> {r.note}</span>}
             </td>
@@ -134,11 +135,13 @@ function Sheet({ record, customer, density }) {
   const countyLine = !loc.county || loc.county === DEFAULT_COUNTY ? null
     : /County|\//.test(loc.county) ? loc.county : `${loc.county} County`;
 
+  // Payment parts in the worksheet's order: P&I, insurance, taxes, mortgage
+  // insurance, HOA (owner, 2026-12-29).
   const paymentRows = [
     { label: "Principal and interest", value: r.pi },
-    mi && r.monthlyMi > 0 && { label: mi, value: r.monthlyMi, note: r.miByYear && r.miByYear[1] && r.miByYear[1] !== r.monthlyMi ? "(first year; recalculated each year)" : null },
     r.insuranceMonthly > 0 && { label: "Homeowners insurance", value: r.insuranceMonthly },
     r.taxMonthly > 0 && { label: "Property taxes", value: r.taxMonthly },
+    mi && r.monthlyMi > 0 && { label: mi, value: r.monthlyMi, note: r.miByYear && r.miByYear[1] && r.miByYear[1] !== r.monthlyMi ? "(first year; recalculated each year)" : null },
     r.hoaMonthly > 0 && { label: "HOA dues", value: r.hoaMonthly },
   ].filter(Boolean);
 
@@ -149,7 +152,8 @@ function Sheet({ record, customer, density }) {
   const sub = (key, label, value) => ({ key, label, value, sub: true });
   const buydownSeller = r.buydownSellerCredit || 0;
   const sellerFees = (r.sellerPaidFees || 0) - buydownSeller;
-  const sellerOther = r.lines.L - (r.sellerPaidFees || 0);
+  const sellerPoints = r.sellerPaidPoints || 0;
+  const sellerOther = r.lines.L - (r.sellerPaidFees || 0) - sellerPoints;
   const credits = inp.customCredits || [];
   const lenderCredit = r.lenderCredit ?? inp.lenderCredit ?? 0;
   const lenderCreditPct = r.lenderCreditPct ?? (r.totalLoan > 0 ? (lenderCredit / r.totalLoan) * 100 : 0);
@@ -163,7 +167,8 @@ function Sheet({ record, customer, density }) {
     { heading: "Total credits" }, line("L"),
     ...(sellerFees > 0 ? [sub("L1", "Seller-paid closing costs", sellerFees)] : []),
     ...(buydownSeller > 0 ? [sub("L2", `Temporary buydown (${inp.buydown})`, buydownSeller)] : []),
-    ...(sellerOther > 0 && (sellerFees > 0 || buydownSeller > 0) ? [sub("L3", "Seller credit toward other costs", sellerOther)] : []),
+    ...(sellerPoints > 0 ? [sub("L4", "Seller-paid discount points (line 802e)", sellerPoints)] : []),
+    ...(sellerOther > 0 && (sellerFees > 0 || buydownSeller > 0 || sellerPoints > 0) ? [sub("L3", "Seller credit toward other costs", sellerOther)] : []),
     line("M"),
     ...(lenderCredit > 0 ? [sub("M1", "Lender credit (line 802b)", lenderCredit)] : []),
     ...(inp.earnestMoney > 0 ? [sub("M2", "Earnest money", inp.earnestMoney)] : []),
@@ -174,13 +179,18 @@ function Sheet({ record, customer, density }) {
     { key: "c2", label: "Less total mortgage loans (K) and total credits (N)", value: r.lines.K + r.lines.N },
     { key: "c3", label: `${r.cashToClose < 0 ? "Cash to the borrower" : "Cash from the borrower"} (H minus K and N)`, value: Math.abs(r.cashToClose), strong: true, rule: true },
   ];
-  // Who pays the closing costs (line F): borrower (a) and others (b).
-  const borrowerPaid = r.lines.F - (r.sellerPaidFees || 0);
+  // Who pays the closing costs (line F), in three parts (owner, 2026-12-29):
+  // (a) the borrower pays at closing, (b) the borrower pays through the loan
+  // (the financed upfront fee), (c) others pay (seller-paid fees and buydown).
+  // Lowercase, so they do not read as lines A, B and C.
+  const financedCosts = r.upfrontMiFinanced || 0;
+  const othersPaid = r.sellerPaidFees || 0;
+  const atClosing = r.lines.F - financedCosts - othersPaid;
   const costRows = [
-    { key: "a", label: "Borrower-paid closing costs (a)", value: borrowerPaid },
-    { key: "s", label: "Seller-paid closing costs", value: r.sellerPaidFees || 0, sub: true, letterless: true },
-    { key: "b", label: "Total non-borrower-paid (b)", value: r.sellerPaidFees || 0 },
-    { key: "ab", label: "Total closing costs (a+b), line F", value: r.lines.F, strong: true, rule: true },
+    { key: "a", tag: "a", label: "Borrower-paid at closing", value: atClosing },
+    { key: "b", tag: "b", label: "Borrower-paid, financed into the loan", value: financedCosts },
+    { key: "c", tag: "c", label: "Paid by others (seller)", value: othersPaid },
+    { key: "abc", tag: "a+b+c", label: "Total closing costs, line F", value: r.lines.F, strong: true, rule: true },
   ];
   const buydownRows = r.buydownSchedule && r.buydownSchedule.length ? [
     { heading: `With the ${inp.buydown} buydown` },
@@ -226,7 +236,7 @@ function Sheet({ record, customer, density }) {
       rows: [
         { key: "802h", line: L802, label: "Your credit or points", text: "", strong: true },
         { key: "802b", label: `(b) Origination credit ${pct3(lenderCreditPct)}`, value: lenderCredit, note: lenderCredit ? "(in line M)" : null, sub: true },
-        { key: "802e", label: `(e) Discount points ${pct3(Number(inp.pointsPct) || 0)}`, value: r.lines.G, note: r.lines.G ? "(line G)" : null, sub: true },
+        { key: "802e", label: `(e) Discount points ${pct3(Number(inp.pointsPct) || 0)}`, value: r.lines.G, note: r.lines.G ? (sellerPoints > 0 ? "(line G, seller-paid)" : "(line G)") : null, sub: true },
       ],
       ...(after.length ? {} : total),
     });
@@ -243,12 +253,13 @@ function Sheet({ record, customer, density }) {
       ],
     });
   }
+  // The closing box: the same (a), (b), (c) as the cash to close box, adding
+  // up to line F. The section subtotals print with their sections above.
   blocks.push({
-    key: "recap", boxed: true, totalLabel: "Line F", total: r.lines.F,
+    key: "recap", boxed: true, total: r.lines.F,
+    totalLabel: <><span style={{ fontWeight: 800, color: P.gold, marginRight: "4pt" }}>(a+b+c)</span>Total closing costs, line F</>,
     rows: [
-      { label: "Closing costs subtotal", value: r.closingCostsSubtotal },
-      { label: "Prepaids and escrow subtotal", value: r.prepaidsSubtotal },
-      ...(r.upfrontMi > 0 ? [{ label: `${up} subtotal`, value: r.upfrontMi }] : []),
+      ...costRows.filter((x) => x.key !== "abc").map((x) => ({ ...x, key: `r${x.key}` })),
     ],
   });
   const columns = splitBlocksByRow(blocks.map((b) => ({ rows: b.rows.length, total: !!b.totalLabel, atomic: !!b.boxed || !!b.points })));
@@ -342,7 +353,7 @@ function Sheet({ record, customer, density }) {
 
       <div className="mgq-keep" style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr", gap: "12pt", alignItems: "start", marginBottom: d.gap }}>
         <div style={bigBox}>
-          <div style={bigLabel}>Total monthly payment</div>
+          <div style={bigLabel}>Total Estimated Monthly Payment</div>
           <div style={bigNum}>{money(r.monthlyPayment)}</div>
           <MoneyTable d={d} rows={[...paymentRows, ...buydownRows]} />
         </div>

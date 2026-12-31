@@ -9,7 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { computeQuote, OVERRIDE_KEYS } from "../src/components/geeklog/quotes/quoteEngine.js";
-import { blankDraft, buildQuotePayload, buildTemplatePayload, QUOTE_INPUT_KEYS, TEMPLATE_INPUT_KEYS, RESULT_KEYS, printFileName } from "../src/components/geeklog/quotes/quoteRecord.js";
+import { blankDraft, draftFromQuote, draftFromTemplate, buildQuotePayload, buildTemplatePayload, QUOTE_INPUT_KEYS, TEMPLATE_INPUT_KEYS, RESULT_KEYS, printFileName } from "../src/components/geeklog/quotes/quoteRecord.js";
 import { validate, QUOTE_SCHEMA, TEMPLATE_SCHEMA, QUOTE_INPUT_FIELDS, TEMPLATE_INPUT_FIELDS, RESULT_FIELDS, OVERRIDE_FIELDS } from "../api/geeklog/_quoteSchema.js";
 
 const scen = JSON.parse(readFileSync(new URL("./reference/quote_engine_scenarios.json", import.meta.url)));
@@ -140,4 +140,21 @@ test("logged-out requests to every quotes route are rejected", async () => {
   // The export token may read, never write.
   const w = await call(handler, { method: "POST", body: { kind: "quote.delete", number: "Q-0001" }, headers: { authorization: "Bearer export-token-not-real" } });
   assert.equal(w.status, 403);
+});
+
+test("a quote or template saved before 1.4.0 opens with the seller-paid fees taken off its seller credit", () => {
+  // Under 1.3.0 Fixture 1 was saved with a $5,000 seller credit (the seller's
+  // total) and $1,245 of seller-paid fees. Opened now, the lump is $3,755 and
+  // line L is still $5,000.
+  const oldInputs = { ...fx1, sellerCredit: 500000 };
+  delete oldInputs.sellerCreditBasis;
+  const dup = draftFromQuote({ location: {}, options: [{ inputs: oldInputs, overrides: {} }] }, "2026-12-29");
+  assert.equal(dup.inputs.sellerCredit, 375500);
+  assert.equal(dup.inputs.sellerCreditBasis, "lump");
+  assert.equal(computeQuote(dup.inputs, {}, { quoteDate: "2026-12-29" }).results.lines.L, 500000);
+  const tpl = draftFromTemplate({ name: "Old", location: {}, inputs: oldInputs }, "2026-12-29");
+  assert.equal(tpl.inputs.sellerCredit, 375500);
+  // Saved under 1.4.0: left alone.
+  const fresh = draftFromQuote({ location: {}, options: [{ inputs: { ...fx1, sellerCreditBasis: "lump" }, overrides: {} }] }, "2026-12-29");
+  assert.equal(fresh.inputs.sellerCredit, 375500);
 });
