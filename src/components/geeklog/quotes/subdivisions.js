@@ -7,7 +7,7 @@
 // on the row (owner, 2026-12-31).
 //
 // The rows a subdivision added are tracked by id in draft.subdivisionFeeIds,
-// editor state that is never saved, so picking another subdivision (or None)
+// editor state that is never saved (as is draft.subdivisionTax), so picking another subdivision (or None)
 // replaces them instead of stacking a second set.
 //
 // Pure: no React, no network. Money is integer cents.
@@ -42,6 +42,14 @@ export function subdivisionFees(sub, usedLines, newId) {
   });
 }
 
+// A subdivision's tax basis, or null when it has no rate of its own.
+export function subdivisionTaxOf(sub) {
+  const rate = Number(sub?.taxRatePct) || 0;
+  if (rate <= 0) return null;
+  const ratio = Number.isFinite(Number(sub.assessmentRatioPct)) && sub.assessmentRatioPct !== undefined ? Number(sub.assessmentRatioPct) : 100;
+  return { assessmentRatioPct: ratio, taxRatePct: rate };
+}
+
 // The county a subdivision names, matched to the state's county list, or the
 // default when the state has no list or the name is not on it.
 function countyIn(state, county) {
@@ -58,7 +66,7 @@ export function applySubdivision(draft, sub, newId) {
   const kept = (draft.inputs.fees || []).filter((f) => !prevIds.has(f.id));
   if (!sub) {
     const { subdivision: _drop, ...location } = draft.location || {};
-    return { ...draft, location, subdivisionFeeIds: [], inputs: { ...draft.inputs, fees: kept, hoaMonthly: prevIds.size || draft.location?.subdivision ? 0 : draft.inputs.hoaMonthly } };
+    return { ...draft, location, subdivisionFeeIds: [], subdivisionTax: null, inputs: { ...draft.inputs, fees: kept, hoaMonthly: prevIds.size || draft.location?.subdivision ? 0 : draft.inputs.hoaMonthly } };
   }
   const rows = subdivisionFees(sub, kept.filter((f) => f.section === "1300").map((f) => f.line), newId);
   const state = sub.state || draft.location?.state || "";
@@ -66,6 +74,10 @@ export function applySubdivision(draft, sub, newId) {
     ...draft,
     location: { ...draft.location, subdivision: sub.name, city: sub.city || "", state, county: countyIn(state, sub.county), zip: sub.zip || "" },
     subdivisionFeeIds: rows.map((r) => r.id),
+    // Its tax rate, when it has one, replaces the county rate for the monthly
+    // taxes, which go back on auto so the new rate shows (applyAutoDefaults).
+    subdivisionTax: subdivisionTaxOf(sub),
+    auto: { ...draft.auto, taxMonthly: true },
     inputs: { ...draft.inputs, hoaMonthly: Math.round(Number(sub.hoaMonthly) || 0), fees: [...kept, ...rows] },
   };
 }

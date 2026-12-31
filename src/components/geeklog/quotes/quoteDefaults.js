@@ -16,6 +16,7 @@ import {
 } from "../../../data/closingCosts.js";
 import { CASH_STATE_METROS } from "../../../data/taxRates.js";
 import { roundCents, floorDollar, downPaymentOf } from "./quoteMath.js";
+import { subdivisionTaxCents } from "./quoteConfig.js";
 
 export const DEFAULT_STATE = "TN";
 export const DEFAULT_COUNTY = "All other counties";
@@ -104,7 +105,11 @@ export function applyAutoDefaults(draft) {
   if (auto.interestDays && closing) inputs.interestDays = prepaidInterestDaysFor(closing);
   if (auto.taxReserveMonths && closing) inputs.taxReserveMonths = taxReserveMonthsFor(state, county, Number(closing.slice(5, 7)));
   if (auto.insuranceMonthly) inputs.insuranceMonthly = roundCents((insuranceAnnualFor(salesPrice / 100) * 100) / 12);
-  if (auto.taxMonthly) inputs.taxMonthly = roundCents((Math.round((salesPrice / 100) * propertyTaxRateFor(state, county)) * 100) / 12);
+  // A subdivision with its own tax rate replaces the county rate (owner,
+  // 2026-12-31): price x assessment ratio x city + county rate, by the month.
+  const st = draft.subdivisionTax;
+  if (auto.taxMonthly && st && st.taxRatePct > 0) inputs.taxMonthly = subdivisionTaxCents(salesPrice, st.assessmentRatioPct, st.taxRatePct).monthly;
+  else if (auto.taxMonthly) inputs.taxMonthly = roundCents((Math.round((salesPrice / 100) * propertyTaxRateFor(state, county)) * 100) / 12);
   if (draft.waiveEscrows && canWaiveEscrows(inputs)) {
     inputs.insuranceReserveMonths = 0;
     inputs.taxReserveMonths = 0;

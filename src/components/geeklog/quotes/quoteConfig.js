@@ -6,7 +6,7 @@
 //
 // Pure data and small lookups: no React, no network.
 
-import { fhaMiRate } from "../../../utils/mortgageMath.js";
+import { fhaMiRate, conventionalMiRate } from "../../../utils/mortgageMath.js";
 
 export const QUOTE_ENGINE_VERSION = "1.4.0";
 
@@ -51,8 +51,11 @@ export const PROGRAM_RATES = {
     lastVerified: "2026-12-27",
   },
   Conventional: {
-    // The MI factor is typed per quote (it depends on credit score and the MI
-    // company). MI stops when the scheduled balance reaches 78% of the price.
+    // Starting MI factor for the editor: the public calculator's tiers by down
+    // payment (0.52 under 5%, 0.37 at 5%, 0.27 at 10%, none at 20%). It can be
+    // typed over with the MI company's quote; the quote stores the factor used.
+    // MI stops when the scheduled balance reaches 78% of the price.
+    miFactorPct: ({ downPaymentPct }) => conventionalMiRate(downPaymentPct),
     miStopLtv: 0.78,
     source: "Homeowners Protection Act of 1998 (automatic termination at 78%)",
     lastVerified: "2026-12-27",
@@ -130,4 +133,26 @@ export function monthlyMiLabel(program) {
   if (program === "USDA") return "USDA Annual Fee";
   if (program === "Conventional") return "Mortgage Insurance";
   return null;
+}
+
+// Residential (owner-occupied) assessment ratios, percent of market value, for
+// the states the Cash to Close tool covers in detail (owner, 2026-12-31). A
+// subdivision's taxes = price x assessment ratio x the city + county rate.
+// Other states start at 100% (rate applied to market value); the field on the
+// subdivision form is editable either way.
+export const ASSESSMENT_RATIO_PCT = {
+  TN: 25, // Tenn. Code Ann. 67-5-801 (residential property, 25%)
+  GA: 40, // O.C.G.A. 48-5-7 (40% of fair market value)
+  MS: 10, // Miss. Code Ann. 27-35-4 (Class I, owner-occupied residential, 10%)
+  AL: 10, // Ala. Code 40-8-1 (Class III, residential, 10%)
+  KY: 100, // Ky. Const. 172; KRS 132.690 (assessed at fair cash value)
+};
+export const ASSESSMENT_RATIO_SOURCE_CHECKED = "2026-12-31";
+export const assessmentRatioFor = (state) => ASSESSMENT_RATIO_PCT[state] ?? 100;
+
+// Monthly property tax in cents for a subdivision's rate: price x ratio x rate,
+// to the cent a year, then one twelfth to the cent.
+export function subdivisionTaxCents(priceCents, assessmentRatioPct, taxRatePct) {
+  const annual = Math.round((Number(priceCents) || 0) * (Number(assessmentRatioPct) || 0) * (Number(taxRatePct) || 0) / 10000);
+  return { annual, monthly: Math.round(annual / 12) };
 }

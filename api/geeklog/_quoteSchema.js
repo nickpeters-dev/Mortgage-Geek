@@ -87,6 +87,9 @@ export const QUOTE_INPUT_FIELDS = {
   aggregateAdjustment: S.int(),
   downPaymentMode: S.oneOf(["pct", "amount"]),
   downPaymentAmount: cents(),
+  // Seller credit on the purchase agreement: the editor's cap on all seller
+  // money (line L) for Max Seller Credit. Saved, never printed. 0 = not set.
+  contractSellerCredit: cents(),
 };
 
 export const OVERRIDE_FIELDS = {
@@ -145,6 +148,11 @@ export const SUBDIVISION_SCHEMA = S.obj({
   duesMonthsAtClosing: S.int(0, 12),
   workingCapital: cents(),
   transferFee: cents(),
+  // Property tax for the subdivision: assessment ratio (percent of market
+  // value) and the city + county rate, percent, to six places. 0 = use the
+  // county rate.
+  assessmentRatioPct: S.num(0, 100),
+  taxRatePct: S.num(0, 20),
 }, ["name", "state", "hoaMonthly", "duesMonthsAtClosing", "workingCapital", "transferFee"]);
 
 // Returns null when value conforms, else a short error naming the path. The

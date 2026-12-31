@@ -8,8 +8,10 @@ export const money = (cents) => USD.format((Number(cents) || 0) / 100);
 export const moneyWhole = (cents) => USD0.format((Number(cents) || 0) / 100);
 export const pct = (n, digits = 3) => (Number.isFinite(n) ? `${n.toFixed(digits)}%` : "");
 
-// Cents to the plain string an input shows ("1234.56"), and back.
-export const centsToInput = (cents) => (cents ? ((Number(cents) || 0) / 100).toFixed(2) : "");
+// Cents to the string an input shows ("1,234.56", commas so the digits are
+// easy to count), and back. Typing commas or a $ is fine.
+const INPUT = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const centsToInput = (cents) => (cents ? INPUT.format((Number(cents) || 0) / 100) : "");
 export function inputToCents(text) {
   const clean = String(text || "").replace(/[$,\s]/g, "");
   if (clean === "" || clean === "-") return 0;

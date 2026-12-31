@@ -9,11 +9,14 @@ import { createSubdivision, updateSubdivision, deleteSubdivision } from "../../.
 import { ALL_STATES_LIST } from "../../../data/taxRates";
 import { countiesFor, DEFAULT_COUNTY, DEFAULT_STATE } from "./quoteDefaults";
 import { money } from "./quoteFormat";
+import { assessmentRatioFor, subdivisionTaxCents } from "./quoteConfig";
 import { TextField, SelectField, MoneyField, NumberField, Btn, grid, hintStyle } from "./QuoteFields";
 
-const BLANK = { name: "", city: "", state: DEFAULT_STATE, county: DEFAULT_COUNTY, zip: "", hoaMonthly: 0, duesMonthsAtClosing: 3, workingCapital: 0, transferFee: 0 };
+const BLANK = { name: "", city: "", state: DEFAULT_STATE, county: DEFAULT_COUNTY, zip: "", hoaMonthly: 0, duesMonthsAtClosing: 3, workingCapital: 0, transferFee: 0, assessmentRatioPct: assessmentRatioFor(DEFAULT_STATE), taxRatePct: 0 };
+const EXAMPLE_PRICE = 30000000; // $300,000, for the check on the form
 const FIELDS = Object.keys(BLANK);
-const clean = (s) => Object.fromEntries(FIELDS.map((k) => [k, s[k] ?? BLANK[k]]));
+// A subdivision saved before the tax fields gets its state's ratio.
+const clean = (s) => Object.fromEntries(FIELDS.map((k) => [k, s[k] ?? (k === "assessmentRatioPct" ? assessmentRatioFor(s.state) : BLANK[k])]));
 
 export function SubdivisionsPanel({ subdivisions, onChange }) {
   const [editing, setEditing] = useState(null); // { id|null, form }
@@ -56,6 +59,7 @@ function SubdivisionRow({ s, onEdit, onDeleted }) {
     s.duesMonthsAtClosing > 0 && `${s.duesMonthsAtClosing} months at closing`,
     s.workingCapital > 0 && `working capital ${money(s.workingCapital)}`,
     s.transferFee > 0 && `transfer fee ${money(s.transferFee)}`,
+    s.taxRatePct > 0 && `taxes ${s.assessmentRatioPct ?? assessmentRatioFor(s.state)}% x ${Number(s.taxRatePct).toFixed(6)}%`,
   ].filter(Boolean).join(". ");
   return (
     <div style={{ background: T.surface, border: `1px solid ${T.line}`, borderRadius: 10, padding: "10px 14px" }}>
@@ -90,7 +94,7 @@ function SubdivisionForm({ id = null, initial, onSaved, onCancel }) {
   const counties = countiesFor(f.state);
   const setState = (v) => setF((x) => {
     const list = countiesFor(v);
-    return { ...x, state: v, county: list ? (list.includes(DEFAULT_COUNTY) ? DEFAULT_COUNTY : list[0]) : "" };
+    return { ...x, state: v, county: list ? (list.includes(DEFAULT_COUNTY) ? DEFAULT_COUNTY : list[0]) : "", assessmentRatioPct: assessmentRatioFor(v) };
   });
   const save = async () => {
     setBusy(true);
@@ -104,6 +108,7 @@ function SubdivisionForm({ id = null, initial, onSaved, onCancel }) {
     }
   };
   const atClosing = (Number(f.hoaMonthly) || 0) * (Number(f.duesMonthsAtClosing) || 0);
+  const ex = subdivisionTaxCents(EXAMPLE_PRICE, f.assessmentRatioPct, f.taxRatePct);
   return (
     <div role="group" aria-label={id ? `Edit subdivision ${initial.name}` : "New subdivision"} style={{ background: T.surface, border: `1.5px solid ${T.greenWashLine}`, borderRadius: 10, padding: "12px 14px", marginBottom: 6 }}>
       <div style={grid(4)}>
@@ -120,6 +125,21 @@ function SubdivisionForm({ id = null, initial, onSaved, onCancel }) {
         <NumberField label="Months of Dues at Closing" value={f.duesMonthsAtClosing} integer max={12} onChange={(v) => set("duesMonthsAtClosing", v)} hint={atClosing > 0 ? `${money(atClosing)} at closing` : null} />
         <MoneyField label="Working Capital Fee" cents={f.workingCapital} onChange={(v) => set("workingCapital", v)} />
         <MoneyField label="HOA Transfer Fee" cents={f.transferFee} onChange={(v) => set("transferFee", v)} />
+      </div>
+      <div style={{ ...grid(4), marginTop: 10 }}>
+        <NumberField label="Assessment Ratio (%)" value={f.assessmentRatioPct} max={100} decimals={2} onChange={(v) => set("assessmentRatioPct", v)}
+          hint={`${f.state || "This state"} default: ${assessmentRatioFor(f.state)}%`} />
+        <NumberField label="City + County Tax Rate (%)" value={f.taxRatePct} max={20} decimals={6} onChange={(v) => set("taxRatePct", v)}
+          hint="Per $100 of assessed value. 0 uses the county rate." />
+        <div role="status" aria-label="Tax check" data-testid="tax-check" style={{ gridColumn: "span 2", alignSelf: "start", marginTop: 18, padding: "8px 12px", border: `1px solid ${T.line}`, borderRadius: 8, background: T.bg1, fontFamily: FF.body, fontSize: 12.5, color: T.cream, fontVariantNumeric: "tabular-nums" }}>
+          {f.taxRatePct > 0 ? (
+            <>
+              <div style={{ color: T.dim, fontWeight: 700, marginBottom: 2 }}>Check at a $300,000 price</div>
+              <div>$300,000.00 x {Number(f.assessmentRatioPct).toFixed(2)}% = {money(Math.round(EXAMPLE_PRICE * f.assessmentRatioPct / 100))} assessed</div>
+              <div>x {Number(f.taxRatePct).toFixed(6)}% = <strong>{money(ex.annual)}</strong> a year, <strong>{money(ex.monthly)}</strong> a month</div>
+            </>
+          ) : <span style={{ color: T.dim }}>Enter the city + county rate to see the taxes on a $300,000 price.</span>}
+        </div>
       </div>
       <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 12 }}>
         <Btn small kind="primary" disabled={!f.name.trim() || busy} onClick={save}>{busy ? "Saving…" : "Save Subdivision"}</Btn>
