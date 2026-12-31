@@ -143,6 +143,11 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
   const sellerPaidItems = sellerPaidFees + sellerPaidPoints;
   const L = int(inputs.sellerCredit) + sellerPaidItems;
   const customCredits = Array.isArray(inputs.customCredits) ? inputs.customCredits : [];
+  // 1.5.0: each other credit is a Lender Credit (the default) or Earnest
+  // Money. A lender credit counts toward the IPC limit and against the costs
+  // credits can pay; earnest money is the borrower's own money and counts
+  // toward neither, like the Earnest Money field.
+  const customLender = sum(customCredits.filter((c) => c.kind !== "earnest").map((c) => int(c.amount)));
   // The lender credit (line 802b) is a credit in M, as on the worksheet. It
   // does not change the APR.
   const { credit: lenderCredit, creditPct: lenderCreditPct } = lenderCreditOf(inputs, totalLoan);
@@ -204,8 +209,9 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
   const ipc = ipcRule({ program, salesPrice: A, baseLoan });
   // VA: a buydown is a seller concession inside the 4%, not a normal closing cost.
   const sellerCreditLimit = sellerCreditLimitCents({ program, salesPrice: A, baseLoan, closingCostsSubtotal: closingCostsSubtotal - buydownCost });
-  if (L > sellerCreditLimit) {
-    const msg = `Seller credit (${money(L)}) is more than the ${program} IPC limit of ${money(sellerCreditLimit)}.`;
+  const ipcCredits = L + customLender;
+  if (ipcCredits > sellerCreditLimit) {
+    const msg = `${customLender > 0 ? "Seller credit and lender credits" : "Seller credit"} (${money(ipcCredits)}) ${customLender > 0 ? "are" : "is"} more than the ${program} IPC limit of ${money(sellerCreditLimit)}.`;
     if (ipc.blocks) errors.push(msg);
     else warnings.push(`${msg} The VA limit is an estimate: check what counts as normal closing costs.`);
   }
@@ -213,11 +219,11 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
   // upfront fee financed into the loan: that is not paid at closing. More
   // credit than that blocks Save and Print. maxSellerCredit is the largest
   // seller credit (the lump) the costs and the IPC limit allow.
-  const otherCredits = lenderCredit + sum(customCredits.map((c) => int(c.amount)));
+  const otherCredits = lenderCredit + customLender;
   const creditsCanPay = F + G - upfrontMiFinanced;
   const costCredits = L + otherCredits;
   if (costCredits > creditsCanPay) errors.push(`Seller, lender and other credits (${money(costCredits)}) are more than the costs they can pay at closing (${money(creditsCanPay)}). Use Max Seller Credit.`);
-  const maxSellerCredit = Math.max(0, Math.min(creditsCanPay - otherCredits, sellerCreditLimit) - sellerPaidItems);
+  const maxSellerCredit = Math.max(0, Math.min(creditsCanPay - otherCredits, sellerCreditLimit - customLender) - sellerPaidItems);
 
   const results = {
     baseLoan, downPayment: A - baseLoan, upfrontPct, upfrontMi, upfrontMiFinanced, upfrontMiCash, totalLoan,
@@ -225,9 +231,9 @@ export function computeQuote(inputs, overrides = {}, context = {}) {
     perDiem, interestDays, prepaidInterest, insurancePrepaid, insuranceReserve, taxPrepaid, taxReserve,
     aggregateAdjustment, prepaidsSubtotal, closingCostsSubtotal, sectionSubtotals, sellerPaidFees,
     lines, cashToClose, prepaidFinanceCharges, amountFinanced, apr,
-    buydownCost, lenderCredit, lenderCreditPct, sellerPaidPoints, creditsCanPay, maxSellerCredit,
+    buydownCost, lenderCredit, lenderCreditPct, sellerPaidPoints, creditsCanPay, maxSellerCredit, ipcCredits,
     ...(bd ? { buydownLine, buydownSellerCredit, buydownSchedule } : {}),
   };
-  const limits = { ipc: { ...ipc, limit: sellerCreditLimit, over: L > sellerCreditLimit } };
+  const limits = { ipc: { ...ipc, limit: sellerCreditLimit, used: ipcCredits, lenderCredits: customLender, over: ipcCredits > sellerCreditLimit } };
   return { results, miByMonth, computed: { apr: computedApr }, limits, checks: { errors, warnings, canSave: errors.length === 0 } };
 }

@@ -47,7 +47,7 @@ const COMPARE = [
   "baseLoan", "upfrontMi", "upfrontMiFinanced", "upfrontMiCash", "totalLoan", "pi", "monthlyMi", "miMonths",
   "monthlyPayment", "perDiem", "prepaidInterest", "insurancePrepaid", "insuranceReserve", "taxPrepaid",
   "taxReserve", "aggregateAdjustment", "prepaidsSubtotal", "closingCostsSubtotal", "cashToClose",
-  "prepaidFinanceCharges", "amountFinanced", "buydownCost", "lenderCredit", "sellerPaidPoints", "creditsCanPay", "maxSellerCredit",
+  "prepaidFinanceCharges", "amountFinanced", "buydownCost", "lenderCredit", "sellerPaidPoints", "creditsCanPay", "maxSellerCredit", "ipcCredits",
 ];
 
 for (const s of scen.scenarios) {
@@ -166,9 +166,40 @@ test("IPC: over the limit blocks FHA, USDA and Conventional; at the limit is fin
   assert.equal(conv(15, 0).limits.ipc.limit, 2400000);
   assert.equal(conv(30, 0).limits.ipc.limit, 3600000);
   assert.equal(conv(5, 1200001).checks.canSave, false);
-  // The scenario has $300 of seller-paid fees, also in line L.
-  assert.equal(conv(30, 3600000 - 30000).checks.errors.some((e) => e.includes("IPC")), false);
+  // The scenario has $300 of seller-paid fees, also in line L, and a $250
+  // custom credit saved without a type, which reads as a lender credit and
+  // counts toward the limit (1.5.0).
+  assert.equal(conv(30, 3600000 - 30000 - 25000).checks.errors.some((e) => e.includes("IPC")), false);
+  assert.equal(conv(30, 3600000 - 30000 - 25000 + 1).checks.errors.some((e) => e.includes("IPC")), true);
 });
+
+// 1.5.0 (owner, 2026-12-31): an Other Credit is a Lender Credit or Earnest
+// Money. Worked by hand on Fixture 1 (price $415,000, FHA IPC limit 6% =
+// $24,900, $1,245 of seller-paid fees) with a $20,000 buyer-paid fee added so
+// the IPC limit, not the costs, is what binds. A $2,000 lender credit leaves
+// $24,900 - $2,000 - $1,245 = $21,655 of seller credit; as earnest money it
+// leaves $24,900 - $1,245 = $23,655. Both stay in line M either way.
+test("other credits: a lender credit counts toward the IPC limit and Max Seller Credit, earnest money does not", () => {
+  const f1 = byId.fixture1_fha;
+  const big = { id: "f-big", section: "1300", line: "1399", name: "Big fee", amount: 2000000, sellerPaid: false, financeCharge: false };
+  const i = { ...f1, fees: [...f1.fees, big], sellerCredit: 0, lenderCredit: 0, earnestMoney: 0 };
+  const run = (kind, sellerCredit = 0) => computeQuote({ ...i, sellerCredit, customCredits: [{ name: "Credit", amount: 200000, kind }] }, {}, ctx);
+  const lender = run("lender"), earnest = run("earnest");
+  assert.ok(lender.results.creditsCanPay - 200000 - 124500 > 2365500, "the costs must not bind");
+  assert.equal(lender.results.lines.M, earnest.results.lines.M);
+  assert.equal(lender.results.ipcCredits, 124500 + 200000);
+  assert.equal(earnest.results.ipcCredits, 124500);
+  assert.equal(lender.results.maxSellerCredit, 2165500);
+  assert.equal(earnest.results.maxSellerCredit, 2365500);
+  assert.equal(run("lender", 2165500).limits.ipc.over, false);
+  assert.equal(run("lender", 2165501).limits.ipc.over, true);
+  assert.ok(run("lender", 2165501).checks.errors.some((e) => e.includes("Seller credit and lender credits ($24,900.01)")));
+  assert.equal(run("earnest", 2165501).limits.ipc.over, false);
+  assert.equal(run("earnest", 2365501).limits.ipc.over, true);
+  // A credit saved before 1.5.0 (no kind) reads as a lender credit.
+  assert.equal(computeQuote({ ...i, customCredits: [{ name: "Old", amount: 200000 }] }, {}, ctx).results.ipcCredits, 324500);
+});
+
 
 test("IPC: VA over its estimated limit warns but does not block", () => {
   const v = byId.va_financed_fee;

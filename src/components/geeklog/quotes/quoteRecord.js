@@ -34,7 +34,7 @@ export const RESULT_KEYS = [
   "monthlyPayment", "perDiem", "interestDays", "prepaidInterest", "insurancePrepaid", "insuranceReserve",
   "taxPrepaid", "taxReserve", "aggregateAdjustment", "prepaidsSubtotal", "closingCostsSubtotal",
   "sectionSubtotals", "sellerPaidFees", "lines", "cashToClose", "prepaidFinanceCharges", "amountFinanced", "apr",
-  "buydownCost", "lenderCredit", "lenderCreditPct", "sellerPaidPoints", "creditsCanPay", "maxSellerCredit", "buydownLine", "buydownSellerCredit", "buydownSchedule",
+  "buydownCost", "lenderCredit", "lenderCreditPct", "sellerPaidPoints", "creditsCanPay", "maxSellerCredit", "ipcCredits", "buydownLine", "buydownSellerCredit", "buydownSchedule",
 ];
 
 let seq = 0;
@@ -81,7 +81,7 @@ const cleanFees = (fees) => (fees || []).map((f) => {
   out.section = normalizeSection(out.section);
   return out;
 });
-const cleanCredits = (cs) => (cs || []).map((c) => pick(c, ["id", "name", "amount"]));
+const cleanCredits = (cs) => (cs || []).map((c) => pick(c, ["id", "name", "amount", "kind"]));
 const cleanInputs = (inputs, keys) => {
   const out = pick(inputs, keys);
   if (out.fees) out.fees = cleanFees(out.fees);

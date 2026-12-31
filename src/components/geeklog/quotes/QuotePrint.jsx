@@ -141,7 +141,7 @@ function Sheet({ record, customer, density }) {
     { label: "Principal and Interest", value: r.pi },
     r.insuranceMonthly > 0 && { label: "Homeowners Insurance", value: r.insuranceMonthly },
     r.taxMonthly > 0 && { label: "Property Taxes", value: r.taxMonthly },
-    mi && r.monthlyMi > 0 && { label: mi, value: r.monthlyMi, note: r.miByYear && r.miByYear[1] && r.miByYear[1] !== r.monthlyMi ? "(first year; recalculated each year)" : null },
+    mi && r.monthlyMi > 0 && { label: mi, value: r.monthlyMi },
     r.hoaMonthly > 0 && { label: "HOA Dues", value: r.hoaMonthly },
   ].filter(Boolean);
 

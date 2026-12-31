@@ -2,7 +2,7 @@
 Independent Python reference for the Geek Log quote engine, written to
 tests/reference/quote_engine_expected.json.
 
-Written from tests/reference/quote_engine_spec.md only (engine version 1.4.0).
+Written from tests/reference/quote_engine_spec.md only (engine version 1.5.0).
 It does not read or import the JavaScript engine
 (src/components/geeklog/quotes/quoteEngine.js); the two are meant to agree
 because they follow the same written rules, not because one copies the other.
@@ -28,7 +28,7 @@ getcontext().prec = 50
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCENARIOS = os.path.join(HERE, "quote_engine_scenarios.json")
 EXPECTED = os.path.join(HERE, "quote_engine_expected.json")
-ENGINE_VERSION = "1.4.0"
+ENGINE_VERSION = "1.5.0"
 
 HUNDRED = D(100)
 TWELVE = D(12)
@@ -229,7 +229,10 @@ def compute(inp):
 
     # 1.4.0: the most credit the costs and the interested party limit allow
     credits_can_pay = F + G - upfront_fin
-    other_credits = lender_credit + sum(int(c["amount"]) for c in inp["customCredits"])
+    # 1.5.0: other credits are lender credits (default) or earnest money;
+    # only lender credits count toward the costs cap and the IPC limit
+    custom_lender = sum(int(c["amount"]) for c in inp["customCredits"] if c.get("kind", "lender") != "earnest")
+    other_credits = lender_credit + custom_lender
     if program == "Conventional":
         ltv = D(base_loan) / D(sales)
         ipc_pct = 3 if ltv > D("0.90") else 6 if ltv > D("0.75") else 9
@@ -240,7 +243,8 @@ def compute(inp):
     ipc_limit = (sales * ipc_pct) // 100
     if program == "VA":
         ipc_limit += closing - buydown_cost
-    max_seller_credit = max(0, min(credits_can_pay - other_credits, ipc_limit) - seller_paid_fees - seller_points)
+    max_seller_credit = max(0, min(credits_can_pay - other_credits, ipc_limit - custom_lender) - seller_paid_fees - seller_points)
+    ipc_credits = L + custom_lender
     apr = solve_apr(amount_financed, stream)
 
     return {
@@ -274,6 +278,7 @@ def compute(inp):
         "sellerPaidPoints": seller_points,
         "creditsCanPay": credits_can_pay,
         "maxSellerCredit": max_seller_credit,
+        "ipcCredits": ipc_credits,
     }
 
 

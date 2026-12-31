@@ -141,7 +141,7 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
   };
   const removeFee = (id) => setInput("fees", inp.fees.filter((f) => f.id !== id));
   const setCredit = (id, k, v) => setInput("customCredits", inp.customCredits.map((c) => (c.id === id ? { ...c, [k]: v } : c)));
-  const addCredit = () => setInput("customCredits", [...inp.customCredits, { id: newRowId("c"), name: "", amount: 0 }]);
+  const addCredit = () => setInput("customCredits", [...inp.customCredits, { id: newRowId("c"), name: "", amount: 0, kind: "lender" }]);
   const removeCredit = (id) => setInput("customCredits", inp.customCredits.filter((c) => c.id !== id));
 
   const unnamedFee = inp.fees.some((f) => !f.name.trim()) || inp.customCredits.some((c) => !c.name.trim());
@@ -506,7 +506,11 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
           <Btn small onClick={addCredit}>Add Credit</Btn>
         </div>
         {inp.customCredits.map((c, i) => (
-          <div key={c.id} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 140px auto", gap: 6, marginBottom: 6 }}>
+          <div key={c.id} style={{ display: "grid", gridTemplateColumns: "150px minmax(0,1fr) 140px auto", gap: 6, marginBottom: 6 }}>
+            <select aria-label={`Credit type, row ${i + 1}`} value={c.kind === "earnest" ? "earnest" : "lender"} onChange={(e) => setCredit(c.id, "kind", e.target.value)} style={{ ...fieldStyle, colorScheme: "dark" }}>
+              <option value="lender">Lender Credit</option>
+              <option value="earnest">Earnest Money</option>
+            </select>
             <input aria-label={`Credit name, row ${i + 1}`} type="text" autoComplete="off" maxLength={60} value={c.name} placeholder="Credit Name" onChange={(e) => setCredit(c.id, "name", e.target.value)} style={fieldStyle} />
             <MoneyCell ariaLabel={`Credit amount, row ${i + 1}`} cents={c.amount} onChange={(v) => setCredit(c.id, "amount", v)} />
             <Btn small kind="danger" onClick={() => removeCredit(c.id)}>Remove</Btn>
@@ -651,7 +655,10 @@ function FeeRow({ f, n, section, setFee, setFeeAmount, setFeeLine, removeFee, ty
 // VA, whose limit is an estimate.
 function IpcBox({ program, ipc, sellerCredit, buydown }) {
   const over = ipc.over;
+  const used = ipc.used ?? sellerCredit;
+  const lenderPart = ipc.lenderCredits || 0;
   const tone = over ? (ipc.blocks ? T.redLiftHi : T.amber) : T.green;
+  const what = lenderPart > 0 ? `Line L (all seller money) ${money(sellerCredit)} + lender credits ${money(lenderPart)} = ${money(used)}` : `Line L (all seller money) ${money(sellerCredit)}`;
   return (
     <div role="status" aria-label="IPC limit" style={{ border: `1px solid ${over ? (ipc.blocks ? T.redLiftLine : T.amber) : T.greenWashLine}`, background: over ? T.redWash : T.greenWash, borderRadius: 10, padding: "10px 12px", marginBottom: 12, fontFamily: FF.body }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
@@ -660,9 +667,10 @@ function IpcBox({ program, ipc, sellerCredit, buydown }) {
       </div>
       <div style={{ fontSize: 12.5, color: tone, marginTop: 4 }}>
         {over
-          ? `Line L (all seller money) ${money(sellerCredit)} is ${money(sellerCredit - ipc.limit)} over the limit.${ipc.blocks ? " Save and Print are blocked." : " VA limit is an estimate: check normal closing costs."}`
-          : `Line L (all seller money) ${money(sellerCredit)}. Room left: ${money(ipc.limit - sellerCredit)}.`}
+          ? `${what} is ${money(used - ipc.limit)} over the limit.${ipc.blocks ? " Save and Print are blocked." : " VA limit is an estimate: check normal closing costs."}`
+          : `${what}. Room left: ${money(ipc.limit - used)}.`}
         {buydown > 0 && ` Includes the ${money(buydown)} seller-paid buydown.`}
+        {" Earnest money and the line 802 lender credit do not count."}
       </div>
     </div>
   );

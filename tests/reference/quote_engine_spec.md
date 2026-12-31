@@ -222,3 +222,28 @@ seller-paid fees, so L and every other figure are unchanged, except
 fha_10pct_down_15yr: it has $300 of seller-paid fees and no seller credit,
 so under 1.4.0 its L is $300 (1.3.0 warned that the credit did not cover
 the seller-paid fees).
+
+## Changes in 1.5.0 (2026-12-31, owner decision)
+
+Each custom credit gets a kind:
+
+| Field | Type | Meaning |
+|---|---|---|
+| customCredits[].kind | "lender" or "earnest" (default "lender") | a lender credit, or earnest money |
+
+- customLender = sum of customCredits whose kind is not "earnest".
+- otherCredits = lenderCredit + customLender. Earnest-money credits are the
+  borrower's own money and are not counted, like earnestMoney.
+- ipcCredits = L + customLender. The interested party limit applies to
+  ipcCredits (it applied to L alone before). The line 802b lender credit is
+  not counted toward the limit.
+- maxSellerCredit = max(0, min(creditsCanPay - otherCredits,
+  ipcLimit - customLender) - sellerPaidFees - sellerPaidPoints).
+- M and N are unchanged: every custom credit is still in M.
+- Output ipcCredits.
+
+A custom credit saved before 1.5.0 has no kind and reads as a lender credit.
+No existing reference scenario changes: the one with a custom credit
+(conventional_mi_points, a $250 builder credit) is bound by the costs, not
+the IPC limit. New scenario conventional_credit_kinds has a $3,000 lender
+credit and a $2,000 earnest-money credit.
