@@ -11,7 +11,7 @@
 // pipeline (page.pdf with print media) and saved as a test artifact.
 import { test, expect } from "./support/test";
 import type { Page } from "@playwright/test";
-import { validate, QUOTE_SCHEMA, TEMPLATE_SCHEMA, quoteNumber } from "../../api/geeklog/_quoteSchema.js";
+import { validate, QUOTE_SCHEMA, TEMPLATE_SCHEMA, SUBDIVISION_SCHEMA, quoteNumber } from "../../api/geeklog/_quoteSchema.js";
 
 test.skip(({ browserName, isMobile }) => browserName !== "chromium" || !!isMobile, "Quotes tab is desktop Chrome only");
 
@@ -25,6 +25,11 @@ async function mockGeekLog(page: Page) {
   let seq = 0;
   const quotes: Record<string, any> = {};
   const templates: Record<string, any> = {};
+  // The server seeds these on the first read; the mock starts with them.
+  const subdivisions: Record<string, any> = {
+    "S-0000000000000001": { id: "S-0000000000000001", name: "Test Subdivision 1", city: "Murfreesboro", state: "TN", county: "Rutherford County", zip: "37128", hoaMonthly: 15000, duesMonthsAtClosing: 3, workingCapital: 100000, transferFee: 50000 },
+    "S-0000000000000002": { id: "S-0000000000000002", name: "Test Subdivision 2", city: "Spring Hill", state: "TN", county: "Maury County", zip: "37174", hoaMonthly: 8500, duesMonthsAtClosing: 2, workingCapital: 50000, transferFee: 25000 },
+  };
   let tick = 1_800_000_000_000;
 
   page.on("request", (req) => seen.push({ method: req.method(), url: req.url(), body: req.postData() || "" }));
@@ -36,7 +41,7 @@ async function mockGeekLog(page: Page) {
     const req = route.request();
     if (req.method() === "GET") {
       const newest = (a: any, b: any) => b.createdAt - a.createdAt;
-      return route.fulfill({ status: 200, json: { quotes: Object.values(quotes).sort(newest), templates: Object.values(templates).sort(newest) } });
+      return route.fulfill({ status: 200, json: { quotes: Object.values(quotes).sort(newest), templates: Object.values(templates).sort(newest), subdivisions: Object.values(subdivisions) } });
     }
     const body = req.postDataJSON();
     const bad = (e: string) => route.fulfill({ status: 400, json: { error: e } });
@@ -70,6 +75,17 @@ async function mockGeekLog(page: Page) {
       case "template.delete":
         delete templates[body.id];
         return route.fulfill({ status: 200, json: { ok: true } });
+      case "subdivision.create":
+      case "subdivision.update": {
+        const e = validate(body.subdivision, SUBDIVISION_SCHEMA, "subdivision");
+        if (e) return bad(e);
+        const id = body.id || `S-${String(tick++).padStart(16, "0").slice(-16)}`;
+        subdivisions[id] = { ...body.subdivision, id };
+        return route.fulfill({ status: 200, json: subdivisions[id] });
+      }
+      case "subdivision.delete":
+        delete subdivisions[body.id];
+        return route.fulfill({ status: 200, json: { ok: true } });
       default:
         return bad("Unknown kind");
     }
@@ -81,7 +97,7 @@ async function mockGeekLog(page: Page) {
     (window as any).__prints = [];
     window.print = () => { (window as any).__prints.push(document.title); };
   });
-  return { seen, quotes, templates };
+  return { seen, quotes, templates, subdivisions };
 }
 
 async function openQuotes(page: Page) {
@@ -169,7 +185,7 @@ test("Fixture 1 through the UI, save and print, reopen, duplicate, templates, pr
 
   // New quote, blank.
   await page.getByRole("button", { name: "New Quote" }).click();
-  await page.getByRole("menuitem", { name: "Start blank" }).click();
+  await page.getByRole("menuitem", { name: "Start Blank" }).click();
 
   // A new quote starts from the Cash to Close tool: TN, 30 days out, its fees, numbered.
   await expect(page.getByRole("button", { name: "FHA", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -187,7 +203,7 @@ test("Fixture 1 through the UI, save and print, reopen, duplicate, templates, pr
 
   // IPC limit: FHA 6% of $415,000. Over it blocks Save and Print.
   const ipc = page.getByRole("status", { name: "IPC limit" });
-  await expect(ipc).toContainText("IPC limit (FHA): 6% of the price");
+  await expect(ipc).toContainText("IPC Limit (FHA): 6% of the price");
   await expect(ipc).toContainText("$24,900.00");
   await page.getByLabel("Seller Credit (Other Costs)", { exact: true }).fill("25000");
   await page.getByLabel("Earnest Money", { exact: true }).click();
@@ -351,7 +367,7 @@ test("A long quote steps the printout down to smaller type, and the page count s
   await mockGeekLog(page);
   await openQuotes(page);
   await page.getByRole("button", { name: "New Quote" }).click();
-  await page.getByRole("menuitem", { name: "Start blank" }).click();
+  await page.getByRole("menuitem", { name: "Start Blank" }).click();
   const f = (label: string) => page.getByLabel(label, { exact: true });
   await f("Rate (%)").fill("6");
   await f("Sales Price").fill("415000");
@@ -397,7 +413,7 @@ test("Down payment in dollars, a seller-paid 2-1 buydown, collapsible fee sectio
   await mockGeekLog(page);
   await openQuotes(page);
   await page.getByRole("button", { name: "New Quote" }).click();
-  await page.getByRole("menuitem", { name: "Start blank" }).click();
+  await page.getByRole("menuitem", { name: "Start Blank" }).click();
   const f = (label: string) => page.getByLabel(label, { exact: true });
   await f("Rate (%)").fill("6.5");
   await f("Sales Price").fill("400000");
@@ -415,9 +431,9 @@ test("Down payment in dollars, a seller-paid 2-1 buydown, collapsible fee sectio
   await expect(f("Down Payment (%)")).toHaveValue("5");
 
   // Seller-paid 2-1 buydown: a 1300 line, in line L, counted toward the IPC limit.
-  await page.getByRole("group", { name: "Temporary buydown" }).getByRole("button", { name: "2-1", exact: true }).click();
-  await expect(page.getByRole("group", { name: "Buydown paid by" }).getByRole("button", { name: "Seller" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText(/2-1 buydown: \$[\d,]+\.\d\d on line 1301\./)).toBeVisible();
+  await page.getByRole("group", { name: "Temporary Buydown" }).getByRole("button", { name: "2-1", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Buydown Paid By" }).getByRole("button", { name: "Seller" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/2-1 Buydown: \$[\d,]+\.\d\d on line 1301\./)).toBeVisible();
   await expect(page.getByRole("status", { name: "IPC limit" })).toContainText("seller-paid buydown");
 
   // Each fee section collapses and shows its subtotal; nothing starts collapsed.
@@ -441,7 +457,7 @@ test("Down payment in dollars, a seller-paid 2-1 buydown, collapsible fee sectio
   await expect(printRoot.getByText("Cash from the borrower (H minus K and N)")).toBeVisible();
   await expect(printRoot.getByText("With the 2-1 buydown")).toBeVisible();
   await expect(printRoot.getByText(/^Year 1 \(4\.500%\)$/)).toBeVisible();
-  await expect(printRoot.getByText(/^Year 3 and after \(6\.500%\)$/)).toBeVisible();
+  await expect(printRoot.getByText(/^Year 3 and After \(6\.500%\)$/)).toBeVisible();
   await expect(printRoot.getByText("Temporary buydown (2-1)").first()).toBeVisible();
   await expect(printRoot.getByText("1301", { exact: true })).toBeVisible();
   const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
@@ -455,7 +471,7 @@ test("Lender credit in % or $, line 802 boxed and always printed, prepaids in th
   await mockGeekLog(page);
   await openQuotes(page);
   await page.getByRole("button", { name: "New Quote" }).click();
-  await page.getByRole("menuitem", { name: "Start blank" }).click();
+  await page.getByRole("menuitem", { name: "Start Blank" }).click();
   const f = (label: string) => page.getByLabel(label, { exact: true });
   await f("Rate (%)").fill("6.5");
   await f("Sales Price").fill("400000");
@@ -491,9 +507,9 @@ test("Lender credit in % or $, line 802 boxed and always printed, prepaids in th
   // The payment card stacks its parts, P&I first.
   const card = page.getByRole("region", { name: "Total Monthly Payment" });
   await expect(card.getByText("Principal and Interest", { exact: true })).toBeVisible();
-  await expect(card.getByText("Property taxes", { exact: true })).toBeVisible();
+  await expect(card.getByText("Property Taxes", { exact: true })).toBeVisible();
 
-  await page.getByRole("group", { name: "Temporary buydown" }).getByRole("button", { name: "2-1", exact: true }).click();
+  await page.getByRole("group", { name: "Temporary Buydown" }).getByRole("button", { name: "2-1", exact: true }).click();
   // Optional screenshots of the editor for review (QUOTE_SHOTS=folder).
   if (process.env.QUOTE_SHOTS) {
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -532,7 +548,7 @@ test("Max seller credit: lights up for new seller-paid items and for too much cr
   await mockGeekLog(page);
   await openQuotes(page);
   await page.getByRole("button", { name: "New Quote" }).click();
-  await page.getByRole("menuitem", { name: "Start blank" }).click();
+  await page.getByRole("menuitem", { name: "Start Blank" }).click();
   const f = (label: string) => page.getByLabel(label, { exact: true });
   const blur = () => f("Earnest Money").click();
   const money = (t: string) => Number(t.replace(/[$,]/g, ""));
@@ -551,6 +567,9 @@ test("Max seller credit: lights up for new seller-paid items and for too much cr
   await f(`Seller-paid, ${s800}, row 3`).check();
   await expect(btn).toHaveAttribute("data-attention", "true");
   await expect(page.locator("#max-credit-why")).toContainText("Seller-paid items changed by");
+  // While it is lit, Save and Print waits for the click.
+  await expect(page.getByRole("button", { name: "Save and Print" })).toBeDisabled();
+  await expect(page.getByText("Click Max Seller Credit (under Credits) before saving.")).toBeVisible();
   if (process.env.QUOTE_SHOTS) {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await btn.scrollIntoViewIfNeeded();
@@ -593,10 +612,102 @@ test("Max seller credit: lights up for new seller-paid items and for too much cr
   await expect(printRoot.getByText("Total Estimated Monthly Payment", { exact: true })).toBeVisible();
   // Worksheet order: insurance and taxes before mortgage insurance.
   const text = await printRoot.innerText();
-  expect(text.indexOf("Homeowners insurance")).toBeLessThan(text.indexOf("FHA Mortgage Insurance"));
-  expect(text.indexOf("Property taxes")).toBeLessThan(text.indexOf("FHA Mortgage Insurance"));
+  expect(text.indexOf("Homeowners Insurance")).toBeLessThan(text.indexOf("FHA Mortgage Insurance"));
+  expect(text.indexOf("Property Taxes")).toBeLessThan(text.indexOf("FHA Mortgage Insurance"));
   const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
   expect(pdfPages(pdf), "Legal printout pages").toBe(1);
   if (process.env.QUOTE_PDF_OUT) (await import("node:fs")).writeFileSync(process.env.QUOTE_PDF_OUT.replace(/\.pdf$/, "-abc.pdf"), pdf);
   await page.emulateMedia({ media: "screen" });
+});
+
+test("Round 6: subdivision fills the quote, closing date recalculates, APR tile, the cash formula adds up, and old quotes delete from the list", async ({ page }) => {
+  test.setTimeout(120_000);
+  const api = await mockGeekLog(page);
+  await openQuotes(page);
+  const f = (label: string) => page.getByLabel(label, { exact: true });
+  const blur = () => f("Earnest Money").click();
+
+  // Subdivisions tab: the test subdivisions are there; add one.
+  const subTab = (name: string) => page.locator("button[aria-pressed]", { hasText: new RegExp(`^${name}$`) });
+  await subTab("Subdivisions").click();
+  await expect(page.getByText("Test Subdivision 1", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "New Subdivision" }).click();
+  await f("Subdivision Name").fill("Willow Creek");
+  await f("City").fill("Smyrna");
+  await f("ZIP").fill("37167");
+  await f("County").selectOption("Rutherford County");
+  await f("HOA Dues per Month").fill("95");
+  await f("Months of Dues at Closing").fill("2");
+  await f("Working Capital Fee").fill("750");
+  await f("HOA Transfer Fee").fill("200");
+  await page.getByRole("button", { name: "Save Subdivision" }).click();
+  await expect(page.getByText("Willow Creek", { exact: true })).toBeVisible();
+  expect(Object.values(api.subdivisions).some((x: any) => x.name === "Willow Creek" && x.hoaMonthly === 9500)).toBe(true);
+
+  // New quote: pick Test Subdivision 1 at the top.
+  await subTab("Quotes").click();
+  await page.getByRole("button", { name: "New Quote" }).click();
+  await page.getByRole("menuitem", { name: "Start Blank" }).click();
+  await f("Rate (%)").fill("6.5");
+  await f("Sales Price").fill("400000");
+  await f("New Construction Subdivision").selectOption({ label: "Test Subdivision 1" });
+  await expect(f("City")).toHaveValue("Murfreesboro");
+  await expect(f("ZIP")).toHaveValue("37128");
+  await expect(f("County")).toHaveValue("Rutherford County");
+  await expect(f("HOA Dues per Month")).toHaveValue("150.00");
+  const s1300 = "1300. Additional Settlement Charges";
+  await expect(f(`Fee name, ${s1300}, row 1`)).toHaveValue("HOA Dues (3 Months)");
+  await expect(f(`Amount, ${s1300}, row 1`)).toHaveValue("450.00");
+  await expect(f(`Line number, ${s1300}, row 1`)).toHaveValue("1310");
+  await expect(f(`Fee name, ${s1300}, row 2`)).toHaveValue("HOA Working Capital Contribution");
+  await expect(f(`Amount, ${s1300}, row 2`)).toHaveValue("1000.00");
+  await expect(f(`Fee name, ${s1300}, row 3`)).toHaveValue("HOA Transfer Fee");
+  await expect(f(`Amount, ${s1300}, row 3`)).toHaveValue("500.00");
+  await expect(f(`Seller-paid, ${s1300}, row 1`)).not.toBeChecked();
+  await expect(f(`Finance charge, ${s1300}, row 1`)).not.toBeChecked();
+  // Another subdivision replaces the rows instead of adding a second set.
+  await f("New Construction Subdivision").selectOption({ label: "Test Subdivision 2" });
+  await expect(f(`Amount, ${s1300}, row 1`)).toHaveValue("170.00");
+  await expect(f(`Fee name, ${s1300}, row 4`)).toHaveCount(0);
+  await f("New Construction Subdivision").selectOption({ label: "Test Subdivision 1" });
+
+  // Closing date: typed-over days of interest follow a new date again.
+  await f("Days of interest").fill("9");
+  await blur();
+  await f("Estimated Closing Date").fill("2027-02-10");
+  await expect(f("Days of interest")).toHaveValue("19");
+
+  // Rate and APR tiles at the top of the summary.
+  await expect(page.getByTestId("rate-tile")).toContainText("6.500%");
+  await expect(page.getByTestId("apr-tile")).toContainText(/\d\.\d{3}%/);
+
+  await page.getByRole("button", { name: "Save and Print" }).click();
+  await expect(page.getByRole("heading", { name: /Quote Q-0001/ })).toBeVisible();
+  const saved = api.quotes["Q-0001"];
+  expect(saved.location.subdivision).toBe("Test Subdivision 1");
+  await page.emulateMedia({ media: "print" });
+  const printRoot = page.locator(".mgq-print-root");
+  await expect(printRoot.getByText("Test Subdivision 1", { exact: true })).toBeVisible();
+  // The formula's tiles add up to the cash to close the engine saved.
+  const r = saved.options[0].results;
+  const formula = printRoot.getByTestId("ctc-formula");
+  const cents = (t: string) => Math.round(Number(t.replace(/[^\d.]/g, "")) * 100);
+  const tiles = (await formula.locator(":scope > div").allInnerTexts()).filter((t) => /\$/.test(t)).map((t) => cents(t.split("\n").pop() || ""));
+  expect(tiles).toHaveLength(3);
+  expect(tiles[0] + tiles[1] - tiles[2]).toBe(r.cashToClose);
+  expect(tiles[0]).toBe(r.downPayment);
+  expect(tiles[2]).toBe(r.lines.N);
+  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  expect(pdfPages(pdf), "Legal printout pages").toBe(1);
+  if (process.env.QUOTE_PDF_OUT) (await import("node:fs")).writeFileSync(process.env.QUOTE_PDF_OUT.replace(/\.pdf$/, "-r6.pdf"), pdf);
+  await page.emulateMedia({ media: "screen" });
+
+  // Delete from the list: select, confirm, gone.
+  await page.getByRole("button", { name: "Back to Quotes" }).click();
+  await page.getByLabel("Select quote Q-0001").check();
+  await page.getByRole("button", { name: "Delete Selected (1)" }).click();
+  await expect(page.getByText("Delete quote Q-0001? This cannot be undone")).toBeVisible();
+  await page.getByRole("button", { name: "Delete Quote", exact: true }).click();
+  await expect(page.getByText("No quotes yet.")).toBeVisible();
+  expect(api.quotes["Q-0001"]).toBeUndefined();
 });
