@@ -49,7 +49,7 @@ const DISCLOSURE_BOX = { first: "12pt", leading: 1.15, second: "9.5pt", gap: "1.
 const LINE_LABELS = {
   A: "Sales Contract Price", B: "Improvements, Renovations and Repairs", C: "Land (If Acquired Separately)",
   D: "Refinance: Mortgage Balances Paid Off", E: "Credit Cards and Other Debts Paid Off",
-  F: "Borrower Closing Costs (Itemized Below)", G: "Discount Points (Line 802)",
+  F: "Borrower Closing Costs (Itemized Above)", G: "Discount Points (Line 802)",
   H: "Total Due from Borrower (A through G)", I: "Loan Amount", J: "Other New Mortgage Loans on the Property",
   K: "Total Mortgage Loans (I and J)", L: "Seller Credits", M: "Other Credits", N: "Total Credits (L and M)",
 };
@@ -389,16 +389,17 @@ function Sheet({ record, customer, density }) {
         </div>
       </div>
 
+      {/* Itemized costs first, then the transaction summary (owner, 2026-12-31): the customer reads the fees at the top. */}
+      <div style={h2()}>Itemized Costs (Line F)</div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14pt", alignItems: "start", marginTop: "4pt", marginBottom: d.gap }}>
+        {column(columns[0])}
+        {column(columns[1])}
+      </div>
+
       <div style={h2()}>Transaction Summary</div>
       <div className="mgq-keep" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14pt", alignItems: "start", marginBottom: d.gap }}>
         <MoneyTable d={d} rows={dueRows} />
         <MoneyTable d={d} rows={creditRows} />
-      </div>
-
-      <div style={h2()}>Itemized Costs (Line F)</div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14pt", alignItems: "start", marginTop: "4pt" }}>
-        {column(columns[0])}
-        {column(columns[1])}
       </div>
 
       <div className="mgq-keep" style={{ display: "flex", gap: "8pt", alignItems: "flex-start", fontSize: "7.5pt", color: P.textLight, lineHeight: 1.35, marginTop: d.gap }}>
