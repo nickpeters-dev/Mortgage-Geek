@@ -267,8 +267,8 @@ function Sheet({ record, customer, density }) {
       ],
     });
   }
-  // The closing box: the same (a), (b), (c) as the cash to close box, adding
-  // up to line F. The section subtotals print with their sections above.
+  // The closing box: (a), (b), (c) adding up to line F. It prints once, here
+  // (owner, 2026-12-31: the copy beside cash to close was redundant). The section subtotals print with their sections above.
   blocks.push({
     key: "recap", boxed: true, total: r.lines.F,
     totalLabel: <><span style={{ fontWeight: 800, color: P.gold, marginRight: "4pt" }}>(a+b+c)</span>Total Closing Costs, Line F</>,
@@ -372,7 +372,7 @@ function Sheet({ record, customer, density }) {
           <div style={bigNum}>{money(r.monthlyPayment)}</div>
           <MoneyTable d={d} rows={[...paymentRows, ...buydownRows]} />
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: "6pt" }}>
+        <div>
           <div style={bigBox}>
             <div style={bigLabel}>{cashLabel}</div>
             <div style={bigNum}>{money(Math.abs(r.cashToClose))}</div>
@@ -385,9 +385,6 @@ function Sheet({ record, customer, density }) {
               <FormulaOp>{"\u2212"}</FormulaOp>
               <FormulaTile label="Credits" value={ccCredits} />
             </div>
-          </div>
-          <div data-testid="cost-split" style={{ border: `1.25pt solid ${P.navy}`, borderRadius: "4pt", padding: "4pt 9pt" }}>
-            <MoneyTable d={d} rows={costRows} />
           </div>
         </div>
       </div>

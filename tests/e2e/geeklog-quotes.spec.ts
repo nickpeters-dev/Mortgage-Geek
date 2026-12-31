@@ -621,7 +621,8 @@ test("Max seller credit: lights up for new seller-paid items and for too much cr
   expect(tiles[1]).toBe(atClosing);
   expect(tiles[2]).toBe(saved.lines.N - saved.sellerPaidFees - saved.sellerPaidPoints);
   expect(tiles[0] + tiles[1] - tiles[2]).toBe(saved.cashToClose);
-  await expect(printRoot.getByTestId("cost-split")).toContainText("Borrower-Paid at Closing");
+  // (a), (b), (c) print once, in the closing box under the itemized costs.
+  await expect(printRoot.getByText(/Borrower-Paid at Closing/)).toHaveCount(1);
   await expect(printRoot.getByText("Total Estimated Monthly Payment", { exact: true })).toBeVisible();
   // Worksheet order: insurance and taxes before mortgage insurance.
   const text = await printRoot.innerText();
