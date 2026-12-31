@@ -6,7 +6,7 @@
 //                  and nothing prints.
 // mode "template": only the fields a template keeps are shown and saved.
 //
-// Customer name and street address are held in their own state here, never in
+// Customer Name and street address are held in their own state here, never in
 // the draft, and are handed to the parent only in memory for printing.
 //
 // Cash to Close defaults (quoteDefaults.js): the summary and the save both use
@@ -33,7 +33,7 @@ const NO_NAMES = "Do not enter customer names.";
 const AUTO_LABELS = { insuranceMonthly: "insurance per month", taxMonthly: "taxes per month", interestDays: "days of interest", taxReserveMonths: "tax reserve months" };
 // Fee sections in worksheet order; 900 and 1000 are the calculated prepaids.
 const SECTION_ORDER = ["800", "900", "1000", "1100", "1200", "1300"];
-const PREPAID_TITLES = { 900: "900. Items required by lender to be paid in advance", 1000: "1000. Reserves deposited with lender" };
+const PREPAID_TITLES = { 900: "900. Items Required by Lender to Be Paid in Advance", 1000: "1000. Reserves Deposited with Lender" };
 const TERMS = [30, 25, 20, 15, 10].map((y) => ({ value: String(y), label: `${y} years` }));
 
 export function QuoteEditor({ initialDraft, mode = "quote", template = null, keepFactors = false, subdivisions = [], heading, onCancel, onSavedQuote, onSavedTemplate }) {
@@ -76,7 +76,7 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
   const resetAuto = (k) => setDraft((d) => ({ ...d, auto: { ...d.auto, [k]: true } }));
   const autoHint = (k, label) => (auto[k]
     ? label
-    : <button type="button" onClick={() => resetAuto(k)} aria-label={`Use calculated ${AUTO_LABELS[k]}`} style={linkBtn}>Use calculated</button>);
+    : <button type="button" onClick={() => resetAuto(k)} aria-label={`Use calculated ${AUTO_LABELS[k]}`} style={linkBtn}>Use Calculated</button>);
   const setState = (v) => setDraft((d) => {
     const list = countiesFor(v);
     return { ...d, location: { ...d.location, state: v, county: list ? (list.includes(DEFAULT_COUNTY) ? DEFAULT_COUNTY : list[0]) : "" } };
@@ -174,11 +174,11 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
     setSellerPaidApplied(sellerPaidNow);
   };
   const maxWhy = paidDelta > 0 && lump > 0
-    ? `Seller-paid items changed by ${money(paidDelta)}. Click Max seller credit to take them off the seller credit (${money(maxTarget)}), so the seller's total stays the same.`
+    ? `Seller-paid items changed by ${money(paidDelta)}. Click Max Seller Credit to take them off the seller credit (${money(maxTarget)}), so the seller's total stays the same.`
     : paidDelta < 0
-      ? `Seller-paid items went down by ${money(-paidDelta)}. Click Max seller credit to put them back on the seller credit (${money(maxTarget)}).`
+      ? `Seller-paid items went down by ${money(-paidDelta)}. Click Max Seller Credit to put them back on the seller credit (${money(maxTarget)}).`
       : overMax
-        ? `Too much credit: the most the seller credit can be is ${money(r.maxSellerCredit)} (closing costs, prepaids and points the credits can pay, and the IPC limit). Click Max seller credit.`
+        ? `Too much credit: the most the seller credit can be is ${money(r.maxSellerCredit)} (closing costs, prepaids and points the credits can pay, and the IPC limit). Click Max Seller Credit.`
         : `Most allowed: ${money(r.maxSellerCredit)}. The button sets the seller credit to it. Line L adds seller-paid fees, buydown and points to the seller credit.`;
   // Lender credit (802b): two linked fields, as the down payment.
   const lcPctShown = Math.round((r.lenderCreditPct || 0) * 1000) / 1000;
@@ -193,7 +193,7 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
     <div>
       {isTemplate && (
         <Section title="Template">
-          <TextField label="Template name" value={templateName} onChange={setTemplateName} hint={NO_NAMES} />
+          <TextField label="Template Name" value={templateName} onChange={setTemplateName} hint={NO_NAMES} />
           <div style={hintStyle}>A template keeps state and county, the program setup, down payment, fees, escrow months and credits. It never keeps a price, rate, points, dates or results.</div>
         </Section>
       )}
@@ -215,15 +215,15 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
       {!isTemplate && (
         <Section title="Customer">
           <div style={grid(2)}>
-            <TextField label="Customer name" value={customer.name} onChange={(v) => setCustomer((c) => ({ ...c, name: v }))} hint="Prints on the PDF. Not saved." maxLength={80} />
-            <TextField label="Street address" value={customer.street} onChange={(v) => setCustomer((c) => ({ ...c, street: v }))} hint="Prints on the PDF. Not saved." maxLength={100} />
+            <TextField label="Customer Name" value={customer.name} onChange={(v) => setCustomer((c) => ({ ...c, name: v }))} hint="Prints on the PDF. Not saved." maxLength={80} />
+            <TextField label="Street Address" value={customer.street} onChange={(v) => setCustomer((c) => ({ ...c, street: v }))} hint="Prints on the PDF. Not saved." maxLength={100} />
           </div>
         </Section>
       )}
 
-      <Section title={isTemplate ? "Location" : "Property and dates"}>
+      <Section title={isTemplate ? "Location" : "Property and Dates"}>
         <div style={grid(4)}>
-          <SelectField label="Estimated closing state" value={draft.location.state} onChange={setState} options={ALL_STATES_LIST.map(([code, name]) => ({ value: code, label: name }))} />
+          <SelectField label="Estimated Closing State" value={draft.location.state} onChange={setState} options={ALL_STATES_LIST.map(([code, name]) => ({ value: code, label: name }))} />
           {counties
             ? <SelectField label="County" value={countyFor(draft.location)} onChange={(v) => setLoc("county", v)} options={counties.map((c) => ({ value: c, label: c }))} />
             : <TextField label="County" value={draft.location.county} onChange={(v) => setLoc("county", v)} />}
@@ -233,9 +233,9 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
         <div style={hintStyle}>State and county set the property tax rate, the tax reserve months, title insurance and state taxes, as in the Cash to Close tool.</div>
         {!isTemplate && (
           <div style={{ ...grid(3), marginTop: 10 }}>
-            <DateField label="Quote date" value={draft.quoteDate} onChange={(v) => setTop("quoteDate", v)} />
-            <DateField label="Good through" value={draft.goodThrough} onChange={(v) => setTop("goodThrough", v)} />
-            <DateField label="Estimated closing date" value={draft.closingDate} onChange={setClosingDate} />
+            <DateField label="Quote Date" value={draft.quoteDate} onChange={(v) => setTop("quoteDate", v)} />
+            <DateField label="Good Through" value={draft.goodThrough} onChange={(v) => setTop("goodThrough", v)} />
+            <DateField label="Estimated Closing Date" value={draft.closingDate} onChange={setClosingDate} />
           </div>
         )}
       </Section>
@@ -249,28 +249,28 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
         <div style={grid(4)}>
           <SelectField label="Term" value={String(inp.termYears)} onChange={(v) => setInput("termYears", Number(v))} options={inp.program === "USDA" ? TERMS.filter((t) => t.value === String(USDA_TERM_YEARS)) : TERMS} />
           {!isTemplate && <NumberField label="Rate (%)" value={inp.ratePct} max={25} onChange={(v) => setInput("ratePct", v)} />}
-          {!isTemplate && <MoneyField label="Sales price" cents={inp.salesPrice} onChange={(v) => setInput("salesPrice", v)} />}
-          <NumberField label="Down payment (%)" value={isTemplate ? inp.downPaymentPct : dpPctShown} max={100} onChange={setDownPct} hint={`${inp.program} minimum ${MIN_DOWN_PCT[inp.program]}%`} />
-          {!isTemplate && <MoneyField label="Down payment ($)" cents={dp.down} onChange={setDownAmount} hint={inp.downPaymentMode === "amount" ? "Stays fixed if the price changes" : "Follows the percent"} />}
+          {!isTemplate && <MoneyField label="Sales Price" cents={inp.salesPrice} onChange={(v) => setInput("salesPrice", v)} />}
+          <NumberField label="Down Payment (%)" value={isTemplate ? inp.downPaymentPct : dpPctShown} max={100} onChange={setDownPct} hint={`${inp.program} minimum ${MIN_DOWN_PCT[inp.program]}%`} />
+          {!isTemplate && <MoneyField label="Down Payment ($)" cents={dp.down} onChange={setDownAmount} hint={inp.downPaymentMode === "amount" ? "Stays fixed if the price changes" : "Follows the percent"} />}
           {inp.program === "FHA" && <NumberField label="Annual MIP (%)" value={inp.fhaAnnualMipPct} max={5} onChange={(v) => { setMipTouched(true); setInput("fhaAnnualMipPct", v); }} hint={mipTouched && mipDefault !== null && mipDefault !== inp.fhaAnnualMipPct ? `HUD table: ${mipDefault}%` : "From the HUD table"} />}
-          {inp.program === "Conventional" && <NumberField label="MI factor (annual %)" value={inp.convMiFactorPct} max={5} onChange={(v) => setInput("convMiFactorPct", v)} hint="From the MI quote" />}
-          {inp.program === "VA" && <SelectField label="VA use" value={inp.vaUse} onChange={(v) => setInput("vaUse", v)} options={[{ value: "first", label: "First use" }, { value: "subsequent", label: "Later use" }]} />}
+          {inp.program === "Conventional" && <NumberField label="MI Factor (Annual %)" value={inp.convMiFactorPct} max={5} onChange={(v) => setInput("convMiFactorPct", v)} hint="From the MI quote" />}
+          {inp.program === "VA" && <SelectField label="VA Use" value={inp.vaUse} onChange={(v) => setInput("vaUse", v)} options={[{ value: "first", label: "First Use" }, { value: "subsequent", label: "Later Use" }]} />}
         </div>
         <div style={{ display: "flex", gap: 18, flexWrap: "wrap", marginTop: 10 }}>
-          {inp.program === "VA" && <CheckField label="Funding fee exempt" checked={inp.vaExempt} onChange={(v) => setInput("vaExempt", v)} />}
-          {upfront && <CheckField label="Finance the upfront fee" checked={inp.financeUpfront !== false} onChange={(v) => setInput("financeUpfront", v)} />}
+          {inp.program === "VA" && <CheckField label="Funding Fee Exempt" checked={inp.vaExempt} onChange={(v) => setInput("vaExempt", v)} />}
+          {upfront && <CheckField label="Finance the Upfront Fee" checked={inp.financeUpfront !== false} onChange={(v) => setInput("financeUpfront", v)} />}
           {vaPct !== null && <span style={hintStyle}>Funding fee {vaPct}%</span>}
         </div>
         <div style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center", marginTop: 12 }}>
-          <div role="group" aria-label="Temporary buydown" style={{ display: "flex", gap: 6, alignItems: "center" }}>
-            <span style={{ fontFamily: FF.body, fontSize: 12, fontWeight: 600, color: T.dim, marginRight: 4 }}>Temporary buydown</span>
+          <div role="group" aria-label="Temporary Buydown" style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <span style={{ fontFamily: FF.body, fontSize: 12, fontWeight: 600, color: T.dim, marginRight: 4 }}>Temporary Buydown</span>
             {[["none", "None"], ["2-1", "2-1"], ["3-2-1", "3-2-1"]].map(([v, label]) => (
               <button key={v} type="button" aria-pressed={(inp.buydown || "none") === v} onClick={() => setInput("buydown", v)} style={{ ...programBtn((inp.buydown || "none") === v), flex: "none", padding: "6px 12px", fontSize: 13 }}>{label}</button>
             ))}
           </div>
           {bd && (
-            <div role="group" aria-label="Buydown paid by" style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              <span style={{ fontFamily: FF.body, fontSize: 12, fontWeight: 600, color: T.dim, marginRight: 4 }}>Paid by</span>
+            <div role="group" aria-label="Buydown Paid By" style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <span style={{ fontFamily: FF.body, fontSize: 12, fontWeight: 600, color: T.dim, marginRight: 4 }}>Paid By</span>
               {[["seller", "Seller"], ["buyer", "Buyer"]].map(([v, label]) => (
                 <button key={v} type="button" aria-pressed={(inp.buydownPaidBy || "seller") === v} onClick={() => setInput("buydownPaidBy", v)} style={{ ...programBtn((inp.buydownPaidBy || "seller") === v), flex: "none", padding: "6px 12px", fontSize: 13 }}>{label}</button>
               ))}
@@ -286,13 +286,13 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
       </Section>
 
       {!isTemplate && (
-        <Section title="Other amounts">
+        <Section title="Other Amounts">
           <div style={grid(4)}>
-            <MoneyField label="B. Improvements and repairs" cents={inp.improvements} onChange={(v) => setInput("improvements", v)} />
+            <MoneyField label="B. Improvements and Repairs" cents={inp.improvements} onChange={(v) => setInput("improvements", v)} />
             <MoneyField label="C. Land" cents={inp.land} onChange={(v) => setInput("land", v)} />
-            <MoneyField label="E. Debts paid off" cents={inp.debtsPaidOff} onChange={(v) => setInput("debtsPaidOff", v)} />
-            <MoneyField label="J. Other new loans" cents={inp.otherNewLoans} onChange={(v) => setInput("otherNewLoans", v)} />
-            <MoneyField label="HOA dues per month" cents={inp.hoaMonthly} onChange={(v) => setInput("hoaMonthly", v)} />
+            <MoneyField label="E. Debts Paid Off" cents={inp.debtsPaidOff} onChange={(v) => setInput("debtsPaidOff", v)} />
+            <MoneyField label="J. Other New Loans" cents={inp.otherNewLoans} onChange={(v) => setInput("otherNewLoans", v)} />
+            <MoneyField label="HOA Dues per Month" cents={inp.hoaMonthly} onChange={(v) => setInput("hoaMonthly", v)} />
           </div>
         </Section>
       )}
@@ -308,33 +308,33 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
                   {id === "900" ? (
                     <>
                       {!isTemplate && (
-                        <PrepaidRow line={PL.perDiem} label="Daily interest charges" amount={r.prepaidInterest}
+                        <PrepaidRow line={PL.perDiem} label="Daily Interest Charges" amount={r.prepaidInterest}
                           qty={<><NumberCell ariaLabel="Days of interest" value={effIn.interestDays} integer max={366} onChange={(v) => setAutoInput("interestDays", v)} style={qtyStyle} /><span style={atStyle}>days @</span><span style={readOnlyRate}>{money(r.perDiem)}</span></>}
                           hint={autoHint("interestDays", "Closing day to month end")} />
                       )}
                       {!isTemplate && upfrontAmountShown && (
                         <PrepaidRow line={upfrontLine(inp.program)} label={upfrontLabel(inp.program)} amount={r.upfrontMi}
                           qty={<span style={atStyle}>{r.upfrontPct}% of the base loan</span>}
-                          hint={r.upfrontMiFinanced > 0 ? `${money(r.upfrontMiFinanced)} financed into the loan${r.upfrontMiCash > 0 ? `, ${money(r.upfrontMiCash)} paid at closing` : ""}` : "Paid at closing"} />
+                          hint={r.upfrontMiFinanced > 0 ? `${money(r.upfrontMiFinanced)} financed into the loan${r.upfrontMiCash > 0 ? `, ${money(r.upfrontMiCash)} paid at closing` : ""}` : "Paid at Closing"} />
                       )}
-                      <PrepaidRow line={PL.insurancePrepaid} label="Homeowners insurance" amount={isTemplate ? null : r.insurancePrepaid}
+                      <PrepaidRow line={PL.insurancePrepaid} label="Homeowners Insurance" amount={isTemplate ? null : r.insurancePrepaid}
                         qty={<><NumberCell ariaLabel="Insurance premium months" value={inp.insurancePrepaidMonths} integer max={36} onChange={(v) => setInput("insurancePrepaidMonths", v)} style={qtyStyle} /><span style={atStyle}>mths{isTemplate ? "" : " @"}</span>
                           {!isTemplate && <div style={rateStyle}><MoneyCell ariaLabel="Insurance per month" cents={effIn.insuranceMonthly} onChange={(v) => setAutoInput("insuranceMonthly", v)} /></div>}</>}
                         hint={isTemplate ? null : autoHint("insuranceMonthly", "Per month: 0.35% of price a year")} />
-                      <PrepaidRow line={PL.taxPrepaid} label="Property taxes" amount={isTemplate ? null : r.taxPrepaid}
+                      <PrepaidRow line={PL.taxPrepaid} label="Property Taxes" amount={isTemplate ? null : r.taxPrepaid}
                         qty={<><NumberCell ariaLabel="Taxes prepaid months" value={inp.taxPrepaidMonths} integer max={36} onChange={(v) => setInput("taxPrepaidMonths", v)} style={qtyStyle} /><span style={atStyle}>mths{isTemplate ? "" : " @"}</span>
                           {!isTemplate && <div style={rateStyle}><MoneyCell ariaLabel="Taxes per month" cents={effIn.taxMonthly} onChange={(v) => setAutoInput("taxMonthly", v)} /></div>}</>}
                         hint={isTemplate ? null : autoHint("taxMonthly", "Per month: county tax rate")} />
                     </>
                   ) : (
                     <>
-                      <PrepaidRow line={PL.insuranceReserve} label="Homeowners insurance" amount={isTemplate ? null : r.insuranceReserve}
+                      <PrepaidRow line={PL.insuranceReserve} label="Homeowners Insurance" amount={isTemplate ? null : r.insuranceReserve}
                         qty={<><NumberCell ariaLabel="Insurance reserve months" value={effIn.insuranceReserveMonths} integer max={36} onChange={(v) => setInput("insuranceReserveMonths", v)} style={qtyStyle} /><span style={atStyle}>mths{isTemplate ? "" : " @"}</span>{!isTemplate && <span style={readOnlyRate}>{money(effIn.insuranceMonthly)}</span>}</>} />
-                      <PrepaidRow line={PL.taxReserve} label="Property taxes" amount={isTemplate ? null : r.taxReserve}
+                      <PrepaidRow line={PL.taxReserve} label="Property Taxes" amount={isTemplate ? null : r.taxReserve}
                         qty={<><NumberCell ariaLabel="Tax reserve months" value={effIn.taxReserveMonths} integer max={36} onChange={(v) => setAutoInput("taxReserveMonths", v)} style={qtyStyle} /><span style={atStyle}>mths{isTemplate ? "" : " @"}</span>{!isTemplate && <span style={readOnlyRate}>{money(effIn.taxMonthly)}</span>}</>}
                         hint={autoHint("taxReserveMonths", "State schedule, closing month")} />
                       {!isTemplate && (
-                        <PrepaidRow line={PL.aggregateAdjustment} label="Aggregate adjustment" amount={null}
+                        <PrepaidRow line={PL.aggregateAdjustment} label="Aggregate Adjustment" amount={null}
                           qty={<div style={{ width: 150 }}><MoneyCell ariaLabel="Aggregate adjustment" cents={inp.aggregateAdjustment} allowNegative onChange={(v) => setInput("aggregateAdjustment", v)} /></div>} />
                       )}
                     </>
@@ -342,7 +342,7 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
                 </div>
                 {id === "1000" && canWaiveEscrows(inp) && (
                   <div style={{ marginTop: 8 }}>
-                    <CheckField label="Waive escrows (Conventional, 20% or more down)" checked={!!draft.waiveEscrows} onChange={(v) => setTop("waiveEscrows", v)} />
+                    <CheckField label="Waive Escrows (Conventional, 20% or More Down)" checked={!!draft.waiveEscrows} onChange={(v) => setTop("waiveEscrows", v)} />
                   </div>
                 )}
                 {id === "1000" && !isTemplate && <div style={hintStyle}>Monthly insurance and taxes are set on lines {PL.insurancePrepaid} and {PL.taxPrepaid}.</div>}
@@ -354,22 +354,22 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
           const showBuydown = s.id === "1300" && bd && !isTemplate;
           return (
             <FeeSection key={s.id} id={s.id} label={s.label} subtotal={isTemplate ? null : r.sectionSubtotals[s.id] || 0} collapsed={!!collapsed[s.id]} onToggle={() => toggle(s.id)}
-              action={<Btn small ariaLabel={`Add fee to ${s.label}`} onClick={() => { setCollapsed((c) => ({ ...c, [s.id]: false })); addFee(s.id); }}>Add fee</Btn>}>
+              action={<Btn small ariaLabel={`Add fee to ${s.label}`} onClick={() => { setCollapsed((c) => ({ ...c, [s.id]: false })); addFee(s.id); }}>Add Fee</Btn>}>
               {s.id === "800" && (
-                <div role="group" aria-label="802. Your credit or points" style={pointsBox}>
-                  <div style={{ fontFamily: FF.body, fontSize: 13, fontWeight: 800, color: T.cream, marginBottom: 8 }}>802. Your credit or points</div>
+                <div role="group" aria-label="802. Your Credit or Points" style={pointsBox}>
+                  <div style={{ fontFamily: FF.body, fontSize: 13, fontWeight: 800, color: T.cream, marginBottom: 8 }}>802. Your Credit or Points</div>
                   <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 110px 150px 82px", gap: 6, alignItems: "center" }}>
                     <div aria-hidden="true" />
                     <div aria-hidden="true" style={pointsHead}>Percent</div>
                     <div aria-hidden="true" style={pointsHead}>Amount</div>
-                    <div aria-hidden="true" style={{ ...pointsHead, textAlign: "center" }}>{isTemplate ? "" : "Seller-paid"}</div>
-                    <div style={pointsLabel}>(b) Origination credit</div>
+                    <div aria-hidden="true" style={{ ...pointsHead, textAlign: "center" }}>{isTemplate ? "" : "Seller-Paid"}</div>
+                    <div style={pointsLabel}>(b) Origination Credit</div>
                     <NumberCell ariaLabel="Lender credit (%)" value={lcPctShown} max={10} onChange={setLenderCreditPct} />
                     <MoneyCell ariaLabel="Lender credit ($)" cents={r.lenderCredit} onChange={setLenderCreditAmount} />
                     <div aria-hidden="true" />
                     {!isTemplate && (
                       <>
-                        <div style={pointsLabel}>(e) Discount points</div>
+                        <div style={pointsLabel}>(e) Discount Points</div>
                         <NumberCell ariaLabel="Discount points (%)" value={inp.pointsPct} min={-10} max={10} onChange={(v) => setInput("pointsPct", v)} />
                         <div aria-label="Discount points ($)" style={{ ...fieldStyle, textAlign: "right", color: T.dim, fontVariantNumeric: "tabular-nums" }}>{money(r.lines.G)}</div>
                         <input aria-label="Discount points seller-paid" type="checkbox" checked={!!inp.pointsSellerPaid} onChange={(e) => setInput("pointsSellerPaid", e.target.checked)}
@@ -385,7 +385,7 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
               )}
               {(rows.length > 0 || showBuydown) && (
                 <div style={{ display: "grid", gridTemplateColumns: "64px minmax(0,1fr) 150px 82px 92px auto", gap: 6, alignItems: "center" }}>
-                  {["Line", "Fee name", "Amount", "Seller-paid", "Finance charge", ""].map((h) => (
+                  {["Line", "Fee Name", "Amount", "Seller-Paid", "Finance Charge", ""].map((h) => (
                     <div key={h} aria-hidden="true" style={{ fontFamily: FF.body, fontSize: 11.5, fontWeight: 600, color: T.dim }}>{h}</div>
                   ))}
                   {rows.map((f, i) => (
@@ -395,7 +395,7 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
                   {showBuydown && (
                     <>
                       <div style={{ ...fieldStyle, textAlign: "center", padding: "8px 4px", color: T.dim }}>{r.buydownLine}</div>
-                      <div style={{ ...fieldStyle, color: T.dim }}>Temporary buydown ({inp.buydown})</div>
+                      <div style={{ ...fieldStyle, color: T.dim }}>Temporary Buydown ({inp.buydown})</div>
                       <div style={{ ...fieldStyle, textAlign: "right", color: T.dim, fontVariantNumeric: "tabular-nums" }}>{money(r.buydownCost)}</div>
                       <div style={{ ...hintStyle, marginTop: 0, textAlign: "center" }}>{(inp.buydownPaidBy || "seller") === "seller" ? "Yes" : "No"}</div>
                       <div style={{ ...hintStyle, marginTop: 0, textAlign: "center" }}>{(inp.buydownPaidBy || "seller") === "buyer" ? "Yes" : "No"}</div>
@@ -410,8 +410,8 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
         {!isTemplate && (
           <div style={{ borderTop: `1px solid ${T.line}`, paddingTop: 8, fontFamily: FF.body, fontSize: 13, color: T.dim }}>
             <TotalLine label="Fees (800, 1100 to 1300)" value={r.closingCostsSubtotal} />
-            <TotalLine label="Prepaids and escrow (900, 1000)" value={s900 + s1000} />
-            <TotalLine label="Line F, total closing costs" value={r.lines.F} strong />
+            <TotalLine label="Prepaids and Escrow (900, 1000)" value={s900 + s1000} />
+            <TotalLine label="Line F, Total Closing Costs" value={r.lines.F} strong />
           </div>
         )}
       </Section>
@@ -419,13 +419,13 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
       <Section title="Credits">
         {!isTemplate && <IpcBox program={inp.program} ipc={calc.limits.ipc} sellerCredit={r.lines.L} buydown={r.buydownSellerCredit || 0} />}
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto minmax(0,1fr)", gap: 10, alignItems: "start" }}>
-          <MoneyField label="Seller credit (other costs)" cents={inp.sellerCredit} onChange={(v) => setInput("sellerCredit", v)} />
+          <MoneyField label="Seller Credit (Other Costs)" cents={inp.sellerCredit} onChange={(v) => setInput("sellerCredit", v)} />
           {!isTemplate && (
             <div style={{ paddingTop: 20 }}>
-              <button type="button" onClick={applyMaxSellerCredit} aria-describedby="max-credit-why" data-attention={maxNeeded ? "true" : "false"} style={maxBtn(maxNeeded)}>Max seller credit</button>
+              <button type="button" onClick={applyMaxSellerCredit} aria-describedby="max-credit-why" data-attention={maxNeeded ? "true" : "false"} style={maxBtn(maxNeeded)}>Max Seller Credit</button>
             </div>
           )}
-          <MoneyField label="Earnest money" cents={inp.earnestMoney} onChange={(v) => setInput("earnestMoney", v)} />
+          <MoneyField label="Earnest Money" cents={inp.earnestMoney} onChange={(v) => setInput("earnestMoney", v)} />
         </div>
         {!isTemplate && (
           <div id="max-credit-why" style={{ ...hintStyle, ...(maxNeeded ? { color: T.amber, fontWeight: 700 } : {}) }}>{maxWhy}</div>
@@ -440,12 +440,12 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
         )}
         <div style={hintStyle}>The lender credit is entered on line 802 (b){isTemplate ? "" : `: ${money(r.lenderCredit)}, in line M`}.</div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "12px 0 6px" }}>
-          <div style={{ fontFamily: FF.body, fontSize: 13, fontWeight: 700, color: T.cream }}>Other credits <span style={{ ...hintStyle, marginLeft: 8 }}>{NO_NAMES}</span></div>
-          <Btn small onClick={addCredit}>Add credit</Btn>
+          <div style={{ fontFamily: FF.body, fontSize: 13, fontWeight: 700, color: T.cream }}>Other Credits <span style={{ ...hintStyle, marginLeft: 8 }}>{NO_NAMES}</span></div>
+          <Btn small onClick={addCredit}>Add Credit</Btn>
         </div>
         {inp.customCredits.map((c, i) => (
           <div key={c.id} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 140px auto", gap: 6, marginBottom: 6 }}>
-            <input aria-label={`Credit name, row ${i + 1}`} type="text" autoComplete="off" maxLength={60} value={c.name} placeholder="Credit name" onChange={(e) => setCredit(c.id, "name", e.target.value)} style={fieldStyle} />
+            <input aria-label={`Credit name, row ${i + 1}`} type="text" autoComplete="off" maxLength={60} value={c.name} placeholder="Credit Name" onChange={(e) => setCredit(c.id, "name", e.target.value)} style={fieldStyle} />
             <MoneyCell ariaLabel={`Credit amount, row ${i + 1}`} cents={c.amount} onChange={(v) => setCredit(c.id, "amount", v)} />
             <Btn small kind="danger" onClick={() => removeCredit(c.id)}>Remove</Btn>
           </div>
@@ -460,7 +460,7 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
         <h2 style={{ margin: 0, fontFamily: FF.body, fontSize: 20, fontWeight: 800, color: T.cream }}>{heading}</h2>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <Btn onClick={onCancel}>Cancel</Btn>
-          <Btn kind="primary" disabled={!canSave || busy} onClick={save}>{busy ? "Saving…" : isTemplate ? "Save template" : "Save and Print"}</Btn>
+          <Btn kind="primary" disabled={!canSave || busy} onClick={save}>{busy ? "Saving…" : isTemplate ? "Save Template" : "Save and Print"}</Btn>
         </div>
       </div>
       {error && <div role="alert" style={{ fontFamily: FF.body, fontSize: 13.5, color: T.redLiftHi, border: `1px solid ${T.redLiftLine}`, borderRadius: 8, padding: "8px 12px", marginBottom: 12 }}>{error}</div>}
@@ -541,11 +541,11 @@ function FeeRow({ f, n, section, setFee, setFeeAmount, setFeeLine, removeFee, ty
   return (
     <>
       <input aria-label={`Line number, ${tag}`} type="text" inputMode="numeric" autoComplete="off" maxLength={4} value={f.line || ""} onChange={(e) => setFeeLine(f, e.target.value)} style={{ ...fieldStyle, textAlign: "center", padding: "8px 4px" }} />
-      <input aria-label={`Fee name, ${tag}`} type="text" autoComplete="off" maxLength={60} value={f.name} placeholder="Fee name" onChange={(e) => setFee(f.id, "name", e.target.value)} style={fieldStyle} />
+      <input aria-label={`Fee name, ${tag}`} type="text" autoComplete="off" maxLength={60} value={f.name} placeholder="Fee Name" onChange={(e) => setFee(f.id, "name", e.target.value)} style={fieldStyle} />
       <div>
         <MoneyCell ariaLabel={`Amount, ${tag}`} cents={f.amount} onChange={(v) => setFeeAmount(f, v)} />
         {formula && (typed
-          ? <button type="button" onClick={() => onReset(f)} aria-label={`Use calculated amount, ${tag}`} style={linkBtn}>Use calculated ({moneyWhole(calculated(formula))})</button>
+          ? <button type="button" onClick={() => onReset(f)} aria-label={`Use calculated amount, ${tag}`} style={linkBtn}>Use Calculated ({moneyWhole(calculated(formula))})</button>
           : <div style={{ ...hintStyle, marginTop: 2 }}>Calculated</div>)}
       </div>
       <input aria-label={`Seller-paid, ${tag}`} type="checkbox" checked={!!f.sellerPaid} onChange={(e) => setFee(f.id, "sellerPaid", e.target.checked)} style={{ width: 16, height: 16, accentColor: T.green, justifySelf: "center" }} />
@@ -564,7 +564,7 @@ function IpcBox({ program, ipc, sellerCredit, buydown }) {
   return (
     <div role="status" aria-label="IPC limit" style={{ border: `1px solid ${over ? (ipc.blocks ? T.redLiftLine : T.amber) : T.greenWashLine}`, background: over ? T.redWash : T.greenWash, borderRadius: 10, padding: "10px 12px", marginBottom: 12, fontFamily: FF.body }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-        <span style={{ fontSize: 13, fontWeight: 700, color: T.cream }}>IPC limit ({program}): {ipc.pct}% {ipc.basis}</span>
+        <span style={{ fontSize: 13, fontWeight: 700, color: T.cream }}>IPC Limit ({program}): {ipc.pct}% {ipc.basis}</span>
         <span style={{ fontSize: 18, fontWeight: 800, color: T.cream, fontVariantNumeric: "tabular-nums" }}>{money(ipc.limit)}</span>
       </div>
       <div style={{ fontSize: 12.5, color: tone, marginTop: 4 }}>

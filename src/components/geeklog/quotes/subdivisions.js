@@ -25,9 +25,9 @@ const PREFERRED = { dues: 1310, workingCapital: 1312, transfer: 1313 };
 export function subdivisionFees(sub, usedLines, newId) {
   const months = Math.max(0, Math.round(Number(sub.duesMonthsAtClosing) || 0));
   const rows = [
-    { key: "dues", name: `HOA dues (${months} ${months === 1 ? "month" : "months"})`, amount: Math.round(Number(sub.hoaMonthly) || 0) * months },
-    { key: "workingCapital", name: "HOA working capital contribution", amount: Math.round(Number(sub.workingCapital) || 0) },
-    { key: "transfer", name: "HOA transfer fee", amount: Math.round(Number(sub.transferFee) || 0) },
+    { key: "dues", name: `HOA Dues (${months} ${months === 1 ? "Month" : "Months"})`, amount: Math.round(Number(sub.hoaMonthly) || 0) * months },
+    { key: "workingCapital", name: "HOA Working Capital Contribution", amount: Math.round(Number(sub.workingCapital) || 0) },
+    { key: "transfer", name: "HOA Transfer Fee", amount: Math.round(Number(sub.transferFee) || 0) },
   ].filter((r) => r.amount > 0);
   const used = new Set(usedLines.map(Number).filter((n) => n >= S1300.first && n <= S1300.last));
   const nextFree = () => {

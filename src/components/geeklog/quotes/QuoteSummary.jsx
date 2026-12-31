@@ -12,9 +12,9 @@ import { MoneyCell, Btn, fieldStyle } from "./QuoteFields";
 import { upfrontLabel, monthlyMiLabel } from "./quoteConfig";
 
 const LINE_LABELS = {
-  A: "Sales price", B: "Improvements and repairs", C: "Land", D: "Refinance payoff", E: "Debts paid off",
-  F: "Closing costs, prepaids and escrow, upfront fee", G: "Discount points", H: "Total due",
-  I: "Total loan amount", J: "Other new loans", K: "Total loans", L: "Seller credit", M: "Other credits", N: "Total credits",
+  A: "Sales Price", B: "Improvements and Repairs", C: "Land", D: "Refinance Payoff", E: "Debts Paid Off",
+  F: "Closing Costs, Prepaids and Escrow, Upfront Fee", G: "Discount Points", H: "Total Due",
+  I: "Total Loan Amount", J: "Other New Loans", K: "Total Loans", L: "Seller Credit", M: "Other Credits", N: "Total Credits",
 };
 const LINE_OVERRIDES = { F: "F", G: "G", H: "H", I: "totalLoan", K: "K", N: "N" };
 
@@ -69,7 +69,7 @@ export function QuoteSummary({ program, ratePct, results: r, checks, overrides =
   const p = { overrides, onOverride, readOnly };
   const up = upfrontLabel(program);
   const mi = monthlyMiLabel(program);
-  const cashLabel = r.cashToClose < 0 ? "Cash to borrower" : "Cash to close";
+  const cashLabel = r.cashToClose < 0 ? "Cash to Borrower" : "Cash to Close";
   return (
     <div>
       {/* Rate and APR first, APR in its own aqua tile so the eye finds it (owner, 2026-12-31). */}
@@ -83,20 +83,20 @@ export function QuoteSummary({ program, ratePct, results: r, checks, overrides =
           <div style={{ ...tileNum, color: T.cream }}>{pct(r.apr)}</div>
         </div>
       </div>
-      <section aria-label="Total monthly payment" style={{ background: T.greenWash, border: `1.5px solid ${T.greenWashLine}`, borderRadius: 12, padding: "12px 14px", marginBottom: 12 }}>
-        <div style={{ fontFamily: FF.body, fontSize: 12, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: T.dim }}>Total monthly payment</div>
+      <section aria-label="Total Monthly Payment" style={{ background: T.greenWash, border: `1.5px solid ${T.greenWashLine}`, borderRadius: 12, padding: "12px 14px", marginBottom: 12 }}>
+        <div style={{ fontFamily: FF.body, fontSize: 12, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: T.dim }}>Total Monthly Payment</div>
         <div style={{ fontFamily: FF.serif, fontSize: 34, color: T.cream, fontVariantNumeric: "tabular-nums", lineHeight: 1.15, marginBottom: 6 }}>{money(r.monthlyPayment)}</div>
-        <Row label="Principal and interest" value={r.pi} okey="pi" {...p} emphasis />
+        <Row label="Principal and Interest" value={r.pi} okey="pi" {...p} emphasis />
         {mi && <Row label={mi} value={r.monthlyMi} okey="monthlyMi" {...p} sub={r.miMonths ? `Year 1. Charged ${r.miMonths} months${r.miByYear && r.miByYear[1] && r.miByYear[1] !== r.monthlyMi ? `, year 2 ${money(r.miByYear[1])}` : ""}` : null} />}
-        <Row label="Homeowners insurance" value={r.insuranceMonthly} {...p} />
-        <Row label="Property taxes" value={r.taxMonthly} {...p} />
-        {r.hoaMonthly > 0 && <Row label="HOA dues" value={r.hoaMonthly} {...p} />}
-        <Row label="Total monthly payment" value={r.monthlyPayment} okey="monthlyPayment" {...p} strong />
+        <Row label="Homeowners Insurance" value={r.insuranceMonthly} {...p} />
+        <Row label="Property Taxes" value={r.taxMonthly} {...p} />
+        {r.hoaMonthly > 0 && <Row label="HOA Dues" value={r.hoaMonthly} {...p} />}
+        <Row label="Total Monthly Payment" value={r.monthlyPayment} okey="monthlyPayment" {...p} strong />
         {r.buydownSchedule && r.buydownSchedule.length > 0 && (
           <div style={{ marginTop: 6, borderTop: `1px solid ${T.greenWashLine}`, paddingTop: 4 }}>
-            <div style={{ fontFamily: FF.body, fontSize: 11.5, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: T.dim, marginTop: 4 }}>With the buydown</div>
+            <div style={{ fontFamily: FF.body, fontSize: 11.5, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: T.dim, marginTop: 4 }}>With the Buydown</div>
             {r.buydownSchedule.map((y, i) => (
-              <Row key={y.year} label={i === r.buydownSchedule.length - 1 ? `Year ${y.year} and after (${pct(y.ratePct)})` : `Year ${y.year} (${pct(y.ratePct)})`} value={y.monthlyPayment} {...p}
+              <Row key={y.year} label={i === r.buydownSchedule.length - 1 ? `Year ${y.year} and After (${pct(y.ratePct)})` : `Year ${y.year} (${pct(y.ratePct)})`} value={y.monthlyPayment} {...p}
                 sub={`Principal and interest ${money(y.pi)}`} />
             ))}
           </div>
@@ -109,27 +109,27 @@ export function QuoteSummary({ program, ratePct, results: r, checks, overrides =
       </div>
 
       <Block title="Loan">
-        <Row label="Base loan" value={r.baseLoan} okey="baseLoan" {...p} />
+        <Row label="Base Loan" value={r.baseLoan} okey="baseLoan" {...p} />
         {up && <Row label={up} value={r.upfrontMi} okey="upfrontMi" {...p} sub={`${r.upfrontPct}% of the base loan`} />}
-        {up && <Row label="Financed into the loan" value={r.upfrontMiFinanced} okey="upfrontMiFinanced" {...p} sub={r.upfrontMiCash ? `${money(r.upfrontMiCash)} paid in cash` : null} />}
-        <Row label="Total loan amount" value={r.totalLoan} okey="totalLoan" {...p} strong />
+        {up && <Row label="Financed into the Loan" value={r.upfrontMiFinanced} okey="upfrontMiFinanced" {...p} sub={r.upfrontMiCash ? `${money(r.upfrontMiCash)} paid in cash` : null} />}
+        <Row label="Total Loan Amount" value={r.totalLoan} okey="totalLoan" {...p} strong />
         <Row label="APR" value={r.apr} okey="apr" kind="apr" {...p} strong />
       </Block>
 
-      <Block title="Prepaids and escrow">
-        <Row label="Daily interest" value={r.perDiem} okey="perDiem" {...p} />
-        <Row label={`Prepaid interest, ${r.interestDays} days`} value={r.prepaidInterest} okey="prepaidInterest" {...p} />
-        <Row label="Insurance premium" value={r.insurancePrepaid} okey="insurancePrepaid" {...p} />
-        <Row label="Insurance reserve" value={r.insuranceReserve} okey="insuranceReserve" {...p} />
-        <Row label="Property taxes prepaid" value={r.taxPrepaid} okey="taxPrepaid" {...p} />
-        <Row label="Property tax reserve" value={r.taxReserve} okey="taxReserve" {...p} />
-        {r.aggregateAdjustment !== 0 && <Row label="Aggregate adjustment" value={r.aggregateAdjustment} {...p} />}
-        <Row label="Prepaids and escrow subtotal" value={r.prepaidsSubtotal} okey="prepaidsSubtotal" {...p} strong />
-        {r.buydownCost > 0 && <Row label="Temporary buydown" value={r.buydownCost} okey="buydownCost" {...p} sub={`Line ${r.buydownLine}, ${r.buydownSellerCredit > 0 ? "seller-paid (in line L)" : "buyer-paid"}`} />}
-        <Row label="Closing costs subtotal" value={r.closingCostsSubtotal} okey="closingCostsSubtotal" {...p} strong />
+      <Block title="Prepaids and Escrow">
+        <Row label="Daily Interest" value={r.perDiem} okey="perDiem" {...p} />
+        <Row label={`Prepaid Interest, ${r.interestDays} Days`} value={r.prepaidInterest} okey="prepaidInterest" {...p} />
+        <Row label="Insurance Premium" value={r.insurancePrepaid} okey="insurancePrepaid" {...p} />
+        <Row label="Insurance Reserve" value={r.insuranceReserve} okey="insuranceReserve" {...p} />
+        <Row label="Property Taxes Prepaid" value={r.taxPrepaid} okey="taxPrepaid" {...p} />
+        <Row label="Property Tax Reserve" value={r.taxReserve} okey="taxReserve" {...p} />
+        {r.aggregateAdjustment !== 0 && <Row label="Aggregate Adjustment" value={r.aggregateAdjustment} {...p} />}
+        <Row label="Prepaids and Escrow Subtotal" value={r.prepaidsSubtotal} okey="prepaidsSubtotal" {...p} strong />
+        {r.buydownCost > 0 && <Row label="Temporary Buydown" value={r.buydownCost} okey="buydownCost" {...p} sub={`Line ${r.buydownLine}, ${r.buydownSellerCredit > 0 ? "seller-paid (in line L)" : "buyer-paid"}`} />}
+        <Row label="Closing Costs Subtotal" value={r.closingCostsSubtotal} okey="closingCostsSubtotal" {...p} strong />
       </Block>
 
-      <Block title="Transaction summary">
+      <Block title="Transaction Summary">
         {"ABCDEFGHIJKLMN".split("").filter((k) => k !== "D" || r.lines.D !== 0).map((k) => (
           <Row key={k} label={`${k}. ${LINE_LABELS[k]}`} value={r.lines[k]} okey={LINE_OVERRIDES[k]} {...p} strong={["H", "K", "N"].includes(k)} />
         ))}

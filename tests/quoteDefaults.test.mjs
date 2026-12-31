@@ -43,12 +43,12 @@ test("a new quote is a Tennessee closing 30 days out", () => {
 test("default fees: the Cash to Close list, numbered to the worksheet", () => {
   const fees = applyAutoDefaults(tnFha425()).inputs.fees;
   const want = [
-    ["801", "Underwriting fee", 99000], ["801", "Processing fee", 65000], ["804", "Appraisal fee", 80000],
-    ["805", "Credit report", 5000], ["806", "Tax service", 8000], ["807", "Flood certification", 1500],
-    ["812", "Verification fee", 35000], ["1101", "Title search and exam", 20000], ["1101", "Wire and notary", 7500],
-    ["1102", "Settlement or closing fee", 50000], ["1103", "Owner's title insurance", 214000],
-    ["1104", "Lender's title insurance", 171500], ["1202", "Recording fees", 12500],
-    ["1205", "State tax/stamps", 157250 + 46201],
+    ["801", "Underwriting Fee", 99000], ["801", "Processing Fee", 65000], ["804", "Appraisal Fee", 80000],
+    ["805", "Credit Report", 5000], ["806", "Tax Service", 8000], ["807", "Flood Certification", 1500],
+    ["812", "Verification Fee", 35000], ["1101", "Title Search and Exam", 20000], ["1101", "Wire and Notary", 7500],
+    ["1102", "Settlement or Closing Fee", 50000], ["1103", "Owner's Title Insurance", 214000],
+    ["1104", "Lender's Title Insurance", 171500], ["1202", "Recording Fees", 12500],
+    ["1205", "State Tax/Stamps", 157250 + 46201],
   ];
   assert.deepEqual(fees.map((f) => [f.line, f.name, f.amount]), want);
   for (const f of fees) assert.equal(f.section, f.line.length === 3 ? "800" : `${f.line.slice(0, 2)}00`);
@@ -70,14 +70,14 @@ test("formula fees follow the price until typed over, then keep the typed amount
   d.inputs.salesPrice = 30000000; // $300,000, 5% down: base $285,000
   let fees = applyAutoDefaults(d).inputs.fees;
   // Lender's title: $100k x 0.5% + $185k x 0.4% = $1,240. Owner's: $580 + $200k x 0.48% = $1,540.
-  assert.equal(feeBy(fees, "Lender's title insurance").amount, 124000);
-  assert.equal(feeBy(fees, "Owner's title insurance").amount, 154000);
-  const owners = feeBy(d.inputs.fees, "Owner's title insurance");
+  assert.equal(feeBy(fees, "Lender's Title Insurance").amount, 124000);
+  assert.equal(feeBy(fees, "Owner's Title Insurance").amount, 154000);
+  const owners = feeBy(d.inputs.fees, "Owner's Title Insurance");
   d.inputs.fees = d.inputs.fees.map((f) => (f.id === owners.id ? { ...f, amount: 99900 } : f));
   d.feeTyped = { [owners.id]: true };
   fees = applyAutoDefaults(d).inputs.fees;
-  assert.equal(feeBy(fees, "Owner's title insurance").amount, 99900);
-  assert.equal(feeBy(fees, "Owner's title insurance").auto, undefined, "saved without its formula");
+  assert.equal(feeBy(fees, "Owner's Title Insurance").amount, 99900);
+  assert.equal(feeBy(fees, "Owner's Title Insurance").auto, undefined, "saved without its formula");
   assert.equal(autoFeeAmount("ownersTitle", d), 154000, "reset value");
 });
 

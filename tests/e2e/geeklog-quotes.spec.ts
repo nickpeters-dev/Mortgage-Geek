@@ -92,8 +92,8 @@ async function openQuotes(page: Page) {
 
 // Worksheet series (owner's loan worksheet numbering).
 const SECTION = {
-  s800: "800. Items payable in connection with the loan", s1100: "1100. Title charges",
-  s1200: "1200. Government recording and transfer charges", s1300: "1300. Additional settlement charges",
+  s800: "800. Items Payable in Connection with the Loan", s1100: "1100. Title Charges",
+  s1200: "1200. Government Recording and Transfer Charges", s1300: "1300. Additional Settlement Charges",
 } as const;
 const FX1_FEES: [string, string, keyof typeof SECTION, string, boolean, boolean][] = [
   ["801", "Processing", "s800", "250", true, true],
@@ -106,7 +106,7 @@ const FX1_FEES: [string, string, keyof typeof SECTION, string, boolean, boolean]
   ["1103", "Owner's title", "s1100", "219.46", false, false],
   ["1104", "Lender's title", "s1100", "1294.24", false, false],
   ["1202", "Recording", "s1200", "166", false, false],
-  ["1205", "State tax/stamps", "s1200", "2004.12", false, false],
+  ["1205", "State Tax/Stamps", "s1200", "2004.12", false, false],
   ["1303", "Pest", "s1300", "35", false, false],
   ["1310", "HOA one month", "s1300", "35", false, false],
   ["1312", "HOA working capital", "s1300", "500", false, false],
@@ -115,18 +115,18 @@ const FX1_FEES: [string, string, keyof typeof SECTION, string, boolean, boolean]
 
 async function enterFixture1(page: Page) {
   const f = (label: string) => page.getByLabel(label, { exact: true });
-  await f("Customer name").fill(NAME);
-  await f("Street address").fill(STREET);
+  await f("Customer Name").fill(NAME);
+  await f("Street Address").fill(STREET);
   await f("City").fill("Franklin");
   await f("ZIP").fill("37064");
   await f("County").selectOption("Williamson County");
   await f("Rate (%)").fill("5.5");
-  await f("Sales price").fill("415000");
-  await f("Down payment (%)").fill("3.5");
+  await f("Sales Price").fill("415000");
+  await f("Down Payment (%)").fill("3.5");
   await expect(f("Annual MIP (%)")).toHaveValue("0.55");
   await f("Insurance per month").fill("80");
   await f("Taxes per month").fill("250.01");
-  await f("HOA dues per month").fill("35");
+  await f("HOA Dues per Month").fill("35");
   await f("Days of interest").fill("31");
   await f("Insurance premium months").fill("12");
   await f("Insurance reserve months").fill("3");
@@ -148,8 +148,8 @@ async function enterFixture1(page: Page) {
     if (fc) await f(`Finance charge, ${tag}`).check();
   }
   // As the worksheet: $3,755 seller credit + $1,245 seller-paid fees = line L $5,000.
-  await f("Seller credit (other costs)").fill("3755");
-  await f("Earnest money").click(); // blur the last field
+  await f("Seller Credit (Other Costs)").fill("3755");
+  await f("Earnest Money").click(); // blur the last field
 }
 
 
@@ -173,14 +173,14 @@ test("Fixture 1 through the UI, save and print, reopen, duplicate, templates, pr
 
   // A new quote starts from the Cash to Close tool: TN, 30 days out, its fees, numbered.
   await expect(page.getByRole("button", { name: "FHA", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByLabel("Estimated closing state", { exact: true })).toHaveValue("TN");
+  await expect(page.getByLabel("Estimated Closing State", { exact: true })).toHaveValue("TN");
   await expect(page.getByLabel("County", { exact: true })).toHaveValue("All other counties");
-  const closing = await page.getByLabel("Estimated closing date", { exact: true }).inputValue();
-  const quoteDay = await page.getByLabel("Quote date", { exact: true }).inputValue();
+  const closing = await page.getByLabel("Estimated Closing Date", { exact: true }).inputValue();
+  const quoteDay = await page.getByLabel("Quote Date", { exact: true }).inputValue();
   expect((Date.parse(closing) - Date.parse(quoteDay)) / 86_400_000).toBe(30);
   await expect(page.getByLabel(/^Fee name, /)).toHaveCount(14);
   await expect(page.getByLabel(`Line number, ${SECTION.s1200}, row 2`)).toHaveValue("1205");
-  await expect(page.getByLabel(`Fee name, ${SECTION.s1200}, row 2`)).toHaveValue("State tax/stamps");
+  await expect(page.getByLabel(`Fee name, ${SECTION.s1200}, row 2`)).toHaveValue("State Tax/Stamps");
   await expect(page.getByLabel(`Amount, ${SECTION.s800}, row 1`)).toHaveValue("990.00");
 
   await enterFixture1(page);
@@ -189,13 +189,13 @@ test("Fixture 1 through the UI, save and print, reopen, duplicate, templates, pr
   const ipc = page.getByRole("status", { name: "IPC limit" });
   await expect(ipc).toContainText("IPC limit (FHA): 6% of the price");
   await expect(ipc).toContainText("$24,900.00");
-  await page.getByLabel("Seller credit (other costs)", { exact: true }).fill("25000");
-  await page.getByLabel("Earnest money", { exact: true }).click();
+  await page.getByLabel("Seller Credit (Other Costs)", { exact: true }).fill("25000");
+  await page.getByLabel("Earnest Money", { exact: true }).click();
   await expect(ipc).toContainText("Save and Print are blocked");
   await expect(page.getByText(/Blocks saving: Seller credit .* IPC limit/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Save and Print" })).toBeDisabled();
-  await page.getByLabel("Seller credit (other costs)", { exact: true }).fill("3755");
-  await page.getByLabel("Earnest money", { exact: true }).click();
+  await page.getByLabel("Seller Credit (Other Costs)", { exact: true }).fill("3755");
+  await page.getByLabel("Earnest Money", { exact: true }).click();
   await expect(page.getByRole("button", { name: "Save and Print" })).toBeEnabled();
 
   // Live summary matches the owner's worksheet.
@@ -258,26 +258,26 @@ test("Fixture 1 through the UI, save and print, reopen, duplicate, templates, pr
   await expect(page.getByRole("status", { name: "Print fit" })).toContainText(`Letter: ${letterPages === 1 ? "1 page" : `${letterPages} pages`}`);
   // Regression: print media must not unmount the quote (width queries flip).
   await expect(page.getByRole("heading", { name: /Quote Q-0001/ })).toBeVisible();
-  await expect(page.getByLabel("Customer name", { exact: true })).toHaveValue(NAME);
+  await expect(page.getByLabel("Customer Name", { exact: true })).toHaveValue(NAME);
 
   // Reopen from the list: name and street are blank.
   await page.getByRole("button", { name: "Back to quotes" }).click();
   await page.getByRole("button", { name: /Open quote Q-0001/ }).click();
-  await expect(page.getByLabel("Customer name", { exact: true })).toHaveValue("");
-  await expect(page.getByLabel("Street address", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Customer Name", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Street Address", { exact: true })).toHaveValue("");
 
   // Duplicate as New Quote: values carry over, new number on save.
   await page.getByRole("button", { name: "Duplicate as New Quote" }).click();
-  await expect(page.getByLabel("Sales price", { exact: true })).toHaveValue("415000.00");
+  await expect(page.getByLabel("Sales Price", { exact: true })).toHaveValue("415000.00");
   await expect(page.getByLabel(`Fee name, ${SECTION.s1300}, row 4`)).toHaveValue("HOA transfer");
-  await page.getByLabel("Customer name", { exact: true }).fill(NAME);
+  await page.getByLabel("Customer Name", { exact: true }).fill(NAME);
   await page.getByRole("button", { name: "Save and Print" }).click();
   await expect(page.getByRole("heading", { name: /Quote Q-0002/ })).toBeVisible();
 
   // Save as Template, from Q-0002.
   await page.getByRole("button", { name: "Save as Template" }).click();
-  await page.getByLabel("Template name", { exact: true }).fill("FHA 3.5 Williamson");
-  await page.getByRole("button", { name: "Save template" }).click();
+  await page.getByLabel("Template Name", { exact: true }).fill("FHA 3.5 Williamson");
+  await page.getByRole("button", { name: "Save Template" }).click();
   await expect(page.getByText('Saved template "FHA 3.5 Williamson".')).toBeVisible();
 
   // Both lists newest first.
@@ -288,10 +288,10 @@ test("Fixture 1 through the UI, save and print, reopen, duplicate, templates, pr
   await expect(rows.nth(1)).toHaveAccessibleName(/Q-0001/);
 
   await page.getByRole("button", { name: "Templates", exact: true }).click();
-  await page.getByRole("button", { name: "New template" }).click();
-  await page.getByLabel("Template name", { exact: true }).fill("VA zero down");
+  await page.getByRole("button", { name: "New Template" }).click();
+  await page.getByLabel("Template Name", { exact: true }).fill("VA zero down");
   await page.getByRole("button", { name: "VA", exact: true }).click();
-  await page.getByRole("button", { name: "Save template" }).click();
+  await page.getByRole("button", { name: "Save Template" }).click();
   const tRows = page.getByRole("button", { name: /Start a new quote from template/ });
   await expect(tRows).toHaveCount(2);
   await expect(tRows.nth(0)).toHaveAccessibleName(/VA zero down/);
@@ -306,9 +306,9 @@ test("Fixture 1 through the UI, save and print, reopen, duplicate, templates, pr
   await page.getByRole("button", { name: /template FHA 3.5 TN/ }).click();
   await expect(page.getByRole("heading", { name: 'New quote from "FHA 3.5 TN"' })).toBeVisible();
   await expect(page.getByRole("button", { name: "FHA", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByLabel("Down payment (%)", { exact: true })).toHaveValue("3.5");
+  await expect(page.getByLabel("Down Payment (%)", { exact: true })).toHaveValue("3.5");
   await expect(page.getByLabel(`Fee name, ${SECTION.s800}, row 2`)).toHaveValue("Origination charge");
-  await expect(page.getByLabel("Sales price", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Sales Price", { exact: true })).toHaveValue("");
   await expect(page.getByLabel("Rate (%)", { exact: true })).toHaveValue("0");
   await expect(page.getByLabel("County", { exact: true })).toHaveValue("Williamson County");
   await expect(page.getByLabel("City", { exact: true })).toHaveValue("");
@@ -354,7 +354,7 @@ test("A long quote steps the printout down to smaller type, and the page count s
   await page.getByRole("menuitem", { name: "Start blank" }).click();
   const f = (label: string) => page.getByLabel(label, { exact: true });
   await f("Rate (%)").fill("6");
-  await f("Sales price").fill("415000");
+  await f("Sales Price").fill("415000");
   // The 14 default fees plus EXTRA more in the 1300 section.
   const EXTRA = Number(process.env.QUOTE_EXTRA_FEES || 8);
   for (let i = 1; i <= EXTRA; i++) {
@@ -364,7 +364,7 @@ test("A long quote steps the printout down to smaller type, and the page count s
     await f(`Fee name, ${tag}`).fill(`Extra settlement item ${i}`);
     await f(`Amount, ${tag}`).fill("100");
   }
-  await f("Earnest money").click();
+  await f("Earnest Money").click();
   await page.getByRole("button", { name: "Save and Print" }).click();
   await expect(page.getByRole("heading", { name: /Quote Q-0001/ })).toBeVisible();
 
@@ -400,19 +400,19 @@ test("Down payment in dollars, a seller-paid 2-1 buydown, collapsible fee sectio
   await page.getByRole("menuitem", { name: "Start blank" }).click();
   const f = (label: string) => page.getByLabel(label, { exact: true });
   await f("Rate (%)").fill("6.5");
-  await f("Sales price").fill("400000");
+  await f("Sales Price").fill("400000");
 
   // Linked down payment fields: % fills $, then $ fills % and stays fixed when the price changes.
-  await f("Down payment (%)").fill("5");
-  await f("Earnest money").click();
-  await expect(f("Down payment ($)")).toHaveValue("20000.00");
-  await f("Down payment ($)").fill("25000");
-  await f("Earnest money").click();
-  await expect(f("Down payment (%)")).toHaveValue("6.25");
-  await f("Sales price").fill("500000");
-  await f("Earnest money").click();
-  await expect(f("Down payment ($)")).toHaveValue("25000.00");
-  await expect(f("Down payment (%)")).toHaveValue("5");
+  await f("Down Payment (%)").fill("5");
+  await f("Earnest Money").click();
+  await expect(f("Down Payment ($)")).toHaveValue("20000.00");
+  await f("Down Payment ($)").fill("25000");
+  await f("Earnest Money").click();
+  await expect(f("Down Payment (%)")).toHaveValue("6.25");
+  await f("Sales Price").fill("500000");
+  await f("Earnest Money").click();
+  await expect(f("Down Payment ($)")).toHaveValue("25000.00");
+  await expect(f("Down Payment (%)")).toHaveValue("5");
 
   // Seller-paid 2-1 buydown: a 1300 line, in line L, counted toward the IPC limit.
   await page.getByRole("group", { name: "Temporary buydown" }).getByRole("button", { name: "2-1", exact: true }).click();
@@ -421,7 +421,7 @@ test("Down payment in dollars, a seller-paid 2-1 buydown, collapsible fee sectio
   await expect(page.getByRole("status", { name: "IPC limit" })).toContainText("seller-paid buydown");
 
   // Each fee section collapses and shows its subtotal; nothing starts collapsed.
-  const s800 = "800. Items payable in connection with the loan";
+  const s800 = "800. Items Payable in Connection with the Loan";
   await expect(page.getByLabel(`Subtotal, ${s800}`)).toHaveText("$2,935.00");
   const toggle = page.getByRole("button", { name: `Collapse ${s800}` });
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -430,7 +430,7 @@ test("Down payment in dollars, a seller-paid 2-1 buydown, collapsible fee sectio
   await page.getByRole("button", { name: `Expand ${s800}` }).click();
   await expect(page.getByLabel(`Fee name, ${s800}, row 1`)).toBeVisible();
 
-  await f("Earnest money").click();
+  await f("Earnest Money").click();
   await page.getByRole("button", { name: "Save and Print" }).click();
   await expect(page.getByRole("heading", { name: /Quote Q-0001/ })).toBeVisible();
   await page.emulateMedia({ media: "print" });
@@ -458,28 +458,28 @@ test("Lender credit in % or $, line 802 boxed and always printed, prepaids in th
   await page.getByRole("menuitem", { name: "Start blank" }).click();
   const f = (label: string) => page.getByLabel(label, { exact: true });
   await f("Rate (%)").fill("6.5");
-  await f("Sales price").fill("400000");
-  await f("Earnest money").click();
+  await f("Sales Price").fill("400000");
+  await f("Earnest Money").click();
 
   // FHA, 3.5% down: base loan $386,000, upfront MIP 1.75% $6,755, total loan $392,755.
   // 0.5% of that is $1,963.775, rounded half away to $1,963.78.
-  const box = page.getByRole("group", { name: "802. Your credit or points" });
+  const box = page.getByRole("group", { name: "802. Your Credit or Points" });
   await expect(box).toBeVisible();
   await f("Lender credit (%)").fill("0.5");
-  await f("Earnest money").click();
+  await f("Earnest Money").click();
   await expect(f("Lender credit ($)")).toHaveValue("1963.78");
   // $1,000 of $392,755 is 0.2546...%, shown to 3 decimals, and stays fixed when the price moves.
   await f("Lender credit ($)").fill("1000");
-  await f("Earnest money").click();
+  await f("Earnest Money").click();
   await expect(f("Lender credit (%)")).toHaveValue("0.255");
-  await f("Sales price").fill("500000");
-  await f("Earnest money").click();
+  await f("Sales Price").fill("500000");
+  await f("Earnest Money").click();
   await expect(f("Lender credit ($)")).toHaveValue("1000.00");
   await expect(f("Discount points ($)")).toHaveText("$0.00");
 
   // 900 and 1000 are fee sections now, each collapsible with a subtotal.
-  const s900 = "900. Items required by lender to be paid in advance";
-  const s1000 = "1000. Reserves deposited with lender";
+  const s900 = "900. Items Required by Lender to Be Paid in Advance";
+  const s1000 = "1000. Reserves Deposited with Lender";
   await expect(page.getByLabel(`Subtotal, ${s900}`)).toHaveText(/^\$[\d,]+\.\d\d$/);
   await expect(page.getByLabel(`Subtotal, ${s1000}`)).toHaveText(/^\$[\d,]+\.\d\d$/);
   await expect(page.locator("#fees-900").getByLabel("Days of interest", { exact: true })).toBeVisible();
@@ -489,8 +489,8 @@ test("Lender credit in % or $, line 802 boxed and always printed, prepaids in th
   await page.getByRole("button", { name: `Expand ${s900}` }).click();
 
   // The payment card stacks its parts, P&I first.
-  const card = page.getByRole("region", { name: "Total monthly payment" });
-  await expect(card.getByText("Principal and interest", { exact: true })).toBeVisible();
+  const card = page.getByRole("region", { name: "Total Monthly Payment" });
+  await expect(card.getByText("Principal and Interest", { exact: true })).toBeVisible();
   await expect(card.getByText("Property taxes", { exact: true })).toBeVisible();
 
   await page.getByRole("group", { name: "Temporary buydown" }).getByRole("button", { name: "2-1", exact: true }).click();
@@ -498,7 +498,7 @@ test("Lender credit in % or $, line 802 boxed and always printed, prepaids in th
   if (process.env.QUOTE_SHOTS) {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.screenshot({ path: `${process.env.QUOTE_SHOTS}/editor-top.png` });
-    await page.getByRole("group", { name: "802. Your credit or points" }).scrollIntoViewIfNeeded();
+    await page.getByRole("group", { name: "802. Your Credit or Points" }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${process.env.QUOTE_SHOTS}/editor-802.png` });
     await page.locator("#fees-900").scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${process.env.QUOTE_SHOTS}/editor-900.png` });
@@ -509,12 +509,12 @@ test("Lender credit in % or $, line 802 boxed and always printed, prepaids in th
   const printRoot = page.locator(".mgq-print-root");
   const line802 = printRoot.getByTestId("line-802");
   await expect(line802).toBeVisible();
-  await expect(line802).toContainText("Your credit or points");
+  await expect(line802).toContainText("Your Credit or Points");
   // $1,000 of the new $490,943.75 loan is 0.2037%: the dollars stayed, the percent followed.
-  await expect(line802).toContainText("(b) Origination credit 0.204%");
-  await expect(line802).toContainText("(e) Discount points 0.000%");
+  await expect(line802).toContainText("(b) Origination Credit 0.204%");
+  await expect(line802).toContainText("(e) Discount Points 0.000%");
   await expect(line802).toContainText("$0.00");
-  await expect(printRoot.getByText("Lender credit (line 802b)")).toBeVisible();
+  await expect(printRoot.getByText("Lender Credit (Line 802b)")).toBeVisible();
   await expect(printRoot.getByText(/note rate/)).toHaveCount(0);
   await expect(printRoot.getByText("Total Estimated Monthly Payment", { exact: true })).toBeVisible();
   // The disclosure box is about 25% shorter than before (83px), the first line still 12pt.
@@ -534,19 +534,19 @@ test("Max seller credit: lights up for new seller-paid items and for too much cr
   await page.getByRole("button", { name: "New Quote" }).click();
   await page.getByRole("menuitem", { name: "Start blank" }).click();
   const f = (label: string) => page.getByLabel(label, { exact: true });
-  const blur = () => f("Earnest money").click();
+  const blur = () => f("Earnest Money").click();
   const money = (t: string) => Number(t.replace(/[$,]/g, ""));
   await f("Rate (%)").fill("6.5");
-  await f("Sales price").fill("400000");
-  await f("Seller credit (other costs)").fill("5000");
+  await f("Sales Price").fill("400000");
+  await f("Seller Credit (Other Costs)").fill("5000");
   await blur();
-  const btn = page.getByRole("button", { name: "Max seller credit" });
+  const btn = page.getByRole("button", { name: "Max Seller Credit" });
   await expect(btn).toHaveAttribute("data-attention", "false");
 
   // Mark the appraisal seller-paid: the button lights; one click takes it off
   // the seller credit, so line L (the seller's total) stays $5,000.
-  const s800 = "800. Items payable in connection with the loan";
-  await expect(f(`Fee name, ${s800}, row 3`)).toHaveValue("Appraisal fee");
+  const s800 = "800. Items Payable in Connection with the Loan";
+  await expect(f(`Fee name, ${s800}, row 3`)).toHaveValue("Appraisal Fee");
   const appraisal = Number(await f(`Amount, ${s800}, row 3`).inputValue());
   await f(`Seller-paid, ${s800}, row 3`).check();
   await expect(btn).toHaveAttribute("data-attention", "true");
@@ -557,7 +557,7 @@ test("Max seller credit: lights up for new seller-paid items and for too much cr
     await page.screenshot({ path: `${process.env.QUOTE_SHOTS}/editor-max-credit.png` });
   }
   await btn.click();
-  await expect(f("Seller credit (other costs)")).toHaveValue((5000 - appraisal).toFixed(2));
+  await expect(f("Seller Credit (Other Costs)")).toHaveValue((5000 - appraisal).toFixed(2));
   await expect(btn).toHaveAttribute("data-attention", "false");
   await expect(page.getByLabel("Line L")).toContainText("Line L $5,000.00");
 
@@ -568,11 +568,11 @@ test("Max seller credit: lights up for new seller-paid items and for too much cr
   await f("Discount points seller-paid").check();
   await expect(btn).toHaveAttribute("data-attention", "true");
   await btn.click();
-  await expect(f("Seller credit (other costs)")).toHaveValue((5000 - appraisal - points).toFixed(2));
+  await expect(f("Seller Credit (Other Costs)")).toHaveValue((5000 - appraisal - points).toFixed(2));
   await expect(page.getByLabel("Line L")).toContainText("Line L $5,000.00");
 
   // Too much credit blocks saving until the button lowers it to the most allowed.
-  await f("Seller credit (other costs)").fill("90000");
+  await f("Seller Credit (Other Costs)").fill("90000");
   await blur();
   await expect(btn).toHaveAttribute("data-attention", "true");
   await expect(page.getByText(/Blocks saving: Seller, lender and other credits .* more than the costs they can pay at closing/)).toBeVisible();
@@ -587,14 +587,14 @@ test("Max seller credit: lights up for new seller-paid items and for too much cr
   await page.emulateMedia({ media: "print" });
   const printRoot = page.locator(".mgq-print-root");
   for (const tag of ["(a)", "(b)", "(c)"]) await expect(printRoot.getByText(tag, { exact: true }).first(), tag).toBeVisible();
-  await expect(printRoot.getByText("Borrower-paid, financed into the loan").first()).toBeVisible();
-  await expect(printRoot.getByText("Seller-paid discount points (line 802e)")).toBeVisible();
+  await expect(printRoot.getByText("Borrower-Paid, Financed into the Loan").first()).toBeVisible();
+  await expect(printRoot.getByText("Seller-Paid Discount Points (Line 802e)")).toBeVisible();
   await expect(printRoot.getByTestId("line-802")).toContainText("(line G, seller-paid)");
   await expect(printRoot.getByText("Total Estimated Monthly Payment", { exact: true })).toBeVisible();
   // Worksheet order: insurance and taxes before mortgage insurance.
   const text = await printRoot.innerText();
-  expect(text.indexOf("Homeowners insurance")).toBeLessThan(text.indexOf("FHA mortgage insurance"));
-  expect(text.indexOf("Property taxes")).toBeLessThan(text.indexOf("FHA mortgage insurance"));
+  expect(text.indexOf("Homeowners insurance")).toBeLessThan(text.indexOf("FHA Mortgage Insurance"));
+  expect(text.indexOf("Property taxes")).toBeLessThan(text.indexOf("FHA Mortgage Insurance"));
   const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
   expect(pdfPages(pdf), "Legal printout pages").toBe(1);
   if (process.env.QUOTE_PDF_OUT) (await import("node:fs")).writeFileSync(process.env.QUOTE_PDF_OUT.replace(/\.pdf$/, "-abc.pdf"), pdf);

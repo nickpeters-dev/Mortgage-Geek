@@ -190,9 +190,9 @@ test("picking a subdivision fills the location, HOA dues and three buyer-paid 13
   assert.equal(d1.inputs.hoaMonthly, 15000);
   const hoa = d1.inputs.fees.filter((f) => d1.subdivisionFeeIds.includes(f.id));
   assert.deepEqual(hoa.map((f) => [f.line, f.name, f.amount, f.section, f.sellerPaid, f.financeCharge]), [
-    ["1310", "HOA dues (3 months)", 45000, "1300", false, false],
-    ["1312", "HOA working capital contribution", 100000, "1300", false, false],
-    ["1313", "HOA transfer fee", 50000, "1300", false, false],
+    ["1310", "HOA Dues (3 Months)", 45000, "1300", false, false],
+    ["1312", "HOA Working Capital Contribution", 100000, "1300", false, false],
+    ["1313", "HOA Transfer Fee", 50000, "1300", false, false],
   ]);
   // Line F grows by $1,950 and the payment by $150.
   const before = computeQuote({ ...base.inputs, salesPrice: 40000000, ratePct: 6 }, {}, { quoteDate: "2026-12-31" }).results;
@@ -202,7 +202,7 @@ test("picking a subdivision fills the location, HOA dues and three buyer-paid 13
 
   const d2 = applySubdivision(d1, { ...SUB1, name: "Other", hoaMonthly: 8500, duesMonthsAtClosing: 1, transferFee: 0 }, ids());
   const rows2 = d2.inputs.fees.filter((f) => f.name.startsWith("HOA"));
-  assert.deepEqual(rows2.map((f) => [f.line, f.name, f.amount]), [["1310", "HOA dues (1 month)", 8500], ["1312", "HOA working capital contribution", 100000]]);
+  assert.deepEqual(rows2.map((f) => [f.line, f.name, f.amount]), [["1310", "HOA Dues (1 Month)", 8500], ["1312", "HOA Working Capital Contribution", 100000]]);
   assert.equal(d2.inputs.fees.length, base.inputs.fees.length + 2, "no second set");
 
   const d3 = applySubdivision(d2, null, ids());

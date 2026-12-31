@@ -20,8 +20,8 @@ export const USDA_TERM_YEARS = 30;
 // bought-down year. The cost is 12 months of the gap between the note-rate
 // payment and each lower payment, both figured on the full loan and term.
 export const BUYDOWNS = {
-  "2-1": { label: "2-1 buydown", steps: [2, 1] },
-  "3-2-1": { label: "3-2-1 buydown", steps: [3, 2, 1] },
+  "2-1": { label: "2-1 Buydown", steps: [2, 1] },
+  "3-2-1": { label: "3-2-1 Buydown", steps: [3, 2, 1] },
 };
 export const BUYDOWN_PAYERS = ["seller", "buyer"];
 
@@ -100,10 +100,10 @@ export function sellerCreditLimitCents({ program, salesPrice, baseLoan, closingC
 // Prepaids (900) and escrow reserves (1000) are calculated, not fee rows; the
 // printout numbers them with PREPAID_LINES.
 export const FEE_SECTIONS = [
-  { id: "800", label: "800. Items payable in connection with the loan", first: 801, last: 835 },
-  { id: "1100", label: "1100. Title charges", first: 1101, last: 1199 },
-  { id: "1200", label: "1200. Government recording and transfer charges", first: 1201, last: 1299 },
-  { id: "1300", label: "1300. Additional settlement charges", first: 1301, last: 1399 },
+  { id: "800", label: "800. Items Payable in Connection with the Loan", first: 801, last: 835 },
+  { id: "1100", label: "1100. Title Charges", first: 1101, last: 1199 },
+  { id: "1200", label: "1200. Government Recording and Transfer Charges", first: 1201, last: 1299 },
+  { id: "1300", label: "1300. Additional Settlement Charges", first: 1301, last: 1399 },
 ];
 export const FEE_SECTION_IDS = FEE_SECTIONS.map((s) => s.id);
 
@@ -120,14 +120,14 @@ export const upfrontLine = (program) => PREPAID_LINES[`upfront${program}`] || nu
 
 // Upfront fee label by program, for the editor and the printout.
 export function upfrontLabel(program) {
-  if (program === "FHA") return "FHA upfront mortgage insurance";
-  if (program === "VA") return "VA funding fee";
-  if (program === "USDA") return "USDA upfront guarantee fee";
+  if (program === "FHA") return "FHA Upfront Mortgage Insurance";
+  if (program === "VA") return "VA Funding Fee";
+  if (program === "USDA") return "USDA Upfront Guarantee Fee";
   return null;
 }
 export function monthlyMiLabel(program) {
-  if (program === "FHA") return "FHA mortgage insurance";
-  if (program === "USDA") return "USDA annual fee";
-  if (program === "Conventional") return "Mortgage insurance";
+  if (program === "FHA") return "FHA Mortgage Insurance";
+  if (program === "USDA") return "USDA Annual Fee";
+  if (program === "Conventional") return "Mortgage Insurance";
   return null;
 }

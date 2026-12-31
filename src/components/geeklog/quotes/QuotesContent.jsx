@@ -47,7 +47,7 @@ export function QuotesContent() {
   const toList = (tab = sub) => { setScreen({ kind: "list" }); setSub(tab); setPickTemplate(false); window.scrollTo(0, 0); };
   const go = (s) => { setScreen(s); setMenuOpen(false); window.scrollTo(0, 0); };
 
-  const startFromTemplate = (t) => go({ kind: "edit", draft: newDraft(draftFromTemplate(t, centralDateKey())), heading: `New quote from "${t.name}"`, keepFactors: true });
+  const startFromTemplate = (t) => go({ kind: "edit", draft: newDraft(draftFromTemplate(t, centralDateKey())), heading: `New Quote from "${t.name}"`, keepFactors: true });
 
   if (screen.kind === "edit") {
     return (
@@ -58,7 +58,7 @@ export function QuotesContent() {
   }
   if (screen.kind === "template") {
     return (
-      <QuoteEditor mode="template" template={screen.template} initialDraft={screen.draft} heading={screen.template ? `Edit template "${screen.template.name}"` : "New template"} keepFactors
+      <QuoteEditor mode="template" template={screen.template} initialDraft={screen.draft} heading={screen.template ? `Edit Template "${screen.template.name}"` : "New Template"} keepFactors
         onCancel={() => toList("templates")}
         onSavedTemplate={(rec) => { setTemplates((ts) => [rec, ...ts.filter((x) => x.id !== rec.id)].sort(newestFirst)); toList("templates"); }} />
     );
@@ -68,7 +68,7 @@ export function QuotesContent() {
       <QuoteView key={screen.record.number} record={screen.record} initialCustomer={screen.customer} autoPrint={screen.autoPrint}
         deleteQuote={deleteQuote}
         onBack={() => toList("quotes")}
-        onDuplicate={(rec) => go({ kind: "edit", key: `dup-${rec.number}`, draft: newDraft(draftFromQuote(rec, centralDateKey())), heading: `New quote from ${rec.number}`, keepFactors: true })}
+        onDuplicate={(rec) => go({ kind: "edit", key: `dup-${rec.number}`, draft: newDraft(draftFromQuote(rec, centralDateKey())), heading: `New Quote from ${rec.number}`, keepFactors: true })}
         onDeleted={(num) => { setQuotes((q) => q.filter((x) => x.number !== num)); toList("quotes"); }}
         onTemplateSaved={(rec) => setTemplates((ts) => [rec, ...ts.filter((x) => x.id !== rec.id)])} />
     );
@@ -89,8 +89,8 @@ export function QuotesContent() {
           <Btn kind="primary" onClick={() => setMenuOpen((m) => !m)}>New Quote</Btn>
           {menuOpen && (
             <div role="menu" style={{ position: "absolute", right: 0, top: "calc(100% + 6px)", zIndex: 5, background: T.surfaceHi, border: `1px solid ${T.line}`, borderRadius: 10, padding: 6, display: "flex", flexDirection: "column", minWidth: 190 }}>
-              <MenuItem onClick={() => go({ kind: "edit", key: `blank-${Date.now()}`, draft: newDraft(), heading: "New quote" })}>Start blank</MenuItem>
-              <MenuItem onClick={() => { setMenuOpen(false); setSub("templates"); setPickTemplate(true); }}>Start from template</MenuItem>
+              <MenuItem onClick={() => go({ kind: "edit", key: `blank-${Date.now()}`, draft: newDraft(), heading: "New Quote" })}>Start Blank</MenuItem>
+              <MenuItem onClick={() => { setMenuOpen(false); setSub("templates"); setPickTemplate(true); }}>Start from Template</MenuItem>
             </div>
           )}
         </div>
@@ -115,7 +115,7 @@ export function QuotesContent() {
         <section aria-label="Templates">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
             <h2 style={{ fontFamily: FF.body, fontSize: 16, fontWeight: 800, color: T.cream, margin: 0 }}>Templates</h2>
-            <Btn small onClick={() => go({ kind: "template", template: null, draft: blankDraft(centralDateKey()) })}>New template</Btn>
+            <Btn small onClick={() => go({ kind: "template", template: null, draft: blankDraft(centralDateKey()) })}>New Template</Btn>
           </div>
           {pickTemplate && <div role="status" style={{ ...hintStyle, color: T.greenBright, marginBottom: 8 }}>Pick a template to start a new quote.</div>}
           {templates.length === 0 ? <div style={hintStyle}>No templates yet. Save one from a quote, or start a new template.</div> : (
@@ -265,8 +265,8 @@ function TemplateRow({ t, onStart, onEdit, onRenamed, onDeleted }) {
         {confirm && (
           <div role="alert" style={{ display: "flex", gap: 6, alignItems: "center", fontFamily: FF.body, fontSize: 13, color: T.cream }}>
             Delete this template?
-            <Btn small kind="danger" onClick={del}>Delete template</Btn>
-            <Btn small onClick={() => setConfirm(false)}>Keep it</Btn>
+            <Btn small kind="danger" onClick={del}>Delete Template</Btn>
+            <Btn small onClick={() => setConfirm(false)}>Keep It</Btn>
           </div>
         )}
       </div>

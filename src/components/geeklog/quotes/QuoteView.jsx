@@ -76,7 +76,7 @@ export function QuoteView({ record, initialCustomer, autoPrint = false, onBack, 
     <div style={{ padding: "0 24px 40px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 14, flexWrap: "wrap" }}>
         <div>
-          <Btn small onClick={onBack}>Back to quotes</Btn>
+          <Btn small onClick={onBack}>Back to Quotes</Btn>
           <h2 style={{ margin: "10px 0 0", fontFamily: FF.body, fontSize: 20, fontWeight: 800, color: T.cream }}>
             Quote {record.number} <span style={{ fontWeight: 500, color: T.dim, fontSize: 15 }}>{longDate(record.quoteDate)}</span>
           </h2>
@@ -102,16 +102,16 @@ export function QuoteView({ record, initialCustomer, autoPrint = false, onBack, 
       {confirmDelete && (
         <div role="alert" style={{ display: "flex", alignItems: "center", gap: 10, border: `1px solid ${T.redLiftLine}`, borderRadius: 10, padding: "10px 14px", marginBottom: 12, fontFamily: FF.body, fontSize: 14, color: T.cream }}>
           Delete quote {record.number}? Its number will not be reused.
-          <Btn kind="danger" disabled={busy} onClick={doDelete}>Delete quote</Btn>
-          <Btn onClick={() => setConfirmDelete(false)}>Keep it</Btn>
+          <Btn kind="danger" disabled={busy} onClick={doDelete}>Delete Quote</Btn>
+          <Btn onClick={() => setConfirmDelete(false)}>Keep It</Btn>
         </div>
       )}
 
       {templateName !== null && (
-        <Section title="Save as template">
+        <Section title="Save as Template">
           <div style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
-            <TextField label="Template name" value={templateName} onChange={setTemplateName} hint="Do not enter customer names." style={{ flex: 1 }} />
-            <Btn kind="primary" disabled={!templateName.trim() || busy} onClick={saveTemplate} style={{ marginBottom: 20 }}>Save template</Btn>
+            <TextField label="Template Name" value={templateName} onChange={setTemplateName} hint="Do not enter customer names." style={{ flex: 1 }} />
+            <Btn kind="primary" disabled={!templateName.trim() || busy} onClick={saveTemplate} style={{ marginBottom: 20 }}>Save Template</Btn>
             <Btn onClick={() => setTemplateName(null)} style={{ marginBottom: 20 }}>Cancel</Btn>
           </div>
         </Section>
@@ -122,11 +122,11 @@ export function QuoteView({ record, initialCustomer, autoPrint = false, onBack, 
         <div>
           <Section title="Customer">
             <div style={grid(2)}>
-              <TextField label="Customer name" value={customer.name} onChange={(v) => setCustomer((c) => ({ ...c, name: v }))} hint="Prints on the PDF. Not saved." maxLength={80} />
-              <TextField label="Street address" value={customer.street} onChange={(v) => setCustomer((c) => ({ ...c, street: v }))} hint="Prints on the PDF. Not saved." maxLength={100} />
+              <TextField label="Customer Name" value={customer.name} onChange={(v) => setCustomer((c) => ({ ...c, name: v }))} hint="Prints on the PDF. Not saved." maxLength={80} />
+              <TextField label="Street Address" value={customer.street} onChange={(v) => setCustomer((c) => ({ ...c, street: v }))} hint="Prints on the PDF. Not saved." maxLength={100} />
             </div>
           </Section>
-          <Section title="About this record">
+          <Section title="About This Record">
             <div style={hintStyle}>
               A saved quote does not change. It reprints from the figures stored when it was saved (engine {record.engineVersion}).
               To change anything, use Duplicate as New Quote, which gets a new number.
