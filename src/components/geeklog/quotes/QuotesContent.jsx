@@ -100,7 +100,10 @@ export function QuotesContent() {
       {sub === "quotes" && !loading && (
         <section aria-label="Previous Quotes">
           <h2 style={{ fontFamily: FF.body, fontSize: 16, fontWeight: 800, color: T.cream, margin: "0 0 8px" }}>Previous Quotes</h2>
-          {quotes.length === 0 ? <div style={hintStyle}>No quotes yet.</div> : <QuoteList quotes={quotes} onOpen={(q) => go({ kind: "view", record: q })} />}
+          {quotes.length === 0 ? <div style={hintStyle}>No quotes yet.</div> : (
+            <QuoteList quotes={quotes} onOpen={(q) => go({ kind: "view", record: q })}
+              onDeleted={(nums) => setQuotes((q) => q.filter((x) => !nums.includes(x.number)))} />
+          )}
         </section>
       )}
 
@@ -138,14 +141,53 @@ function MenuItem({ children, onClick }) {
 }
 
 const COLS = "90px 92px 108px 118px 124px 72px minmax(120px,1fr) 104px 118px";
-const HEAD = ["Quote", "Date", "Program", "Price", "Loan amount", "Rate", "City, state", "Payment", "Cash to close"];
+const HEAD = ["Quote", "Date", "Program", "Price", "Loan Amount", "Rate", "City, State", "Payment", "Cash to Close"];
 
-function QuoteList({ quotes, onOpen }) {
+// The list, with a checkbox on each row to delete old quotes, one or many at a
+// time, after an inline confirmation. A deleted quote's number is not reused.
+function QuoteList({ quotes, onOpen, onDeleted }) {
+  const [picked, setPicked] = useState(() => new Set());
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const live = new Set(quotes.map((q) => q.number));
+  const chosen = [...picked].filter((n) => live.has(n));
+  const toggle = (n) => setPicked((p) => { const s = new Set(p); if (s.has(n)) s.delete(n); else s.add(n); return s; });
+  const allOn = chosen.length === quotes.length;
+  const del = async () => {
+    setBusy(true);
+    setErr("");
+    const gone = [];
+    for (const n of chosen) {
+      try { await deleteQuote(n); gone.push(n); }
+      catch (e) { if (/not found/i.test(e.message || "")) gone.push(n); else setErr(`Not deleted: ${n}: ${e.message}`); }
+    }
+    onDeleted(gone);
+    setPicked(new Set());
+    setConfirm(false);
+    setBusy(false);
+  };
   const cellText = { fontFamily: FF.body, fontSize: 13.5, color: T.cream, fontVariantNumeric: "tabular-nums", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
   return (
     <div>
-      <div aria-hidden="true" style={{ display: "grid", gridTemplateColumns: COLS, gap: 10, padding: "0 14px 6px" }}>
-        {HEAD.map((h) => <div key={h} style={{ fontFamily: FF.body, fontSize: 11.5, fontWeight: 700, color: T.dim, textAlign: ["Price", "Loan amount", "Payment", "Cash to close", "Rate"].includes(h) ? "right" : "left" }}>{h}</div>)}
+      <div style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 32, marginBottom: 6 }}>
+        <label style={{ display: "flex", alignItems: "center", gap: 6, fontFamily: FF.body, fontSize: 12.5, color: T.dim, cursor: "pointer" }}>
+          <input type="checkbox" checked={allOn} onChange={() => setPicked(allOn ? new Set() : new Set(quotes.map((q) => q.number)))} style={checkStyle} />
+          Select All
+        </label>
+        {chosen.length > 0 && !confirm && <Btn small kind="danger" onClick={() => setConfirm(true)}>Delete Selected ({chosen.length})</Btn>}
+        {confirm && (
+          <div role="alert" style={{ display: "flex", gap: 6, alignItems: "center", fontFamily: FF.body, fontSize: 13, color: T.cream }}>
+            Delete {chosen.length === 1 ? `quote ${chosen[0]}` : `${chosen.length} quotes`}? This cannot be undone, and the numbers will not be reused.
+            <Btn small kind="danger" disabled={busy} onClick={del}>{busy ? "Deleting…" : chosen.length === 1 ? "Delete Quote" : "Delete Quotes"}</Btn>
+            <Btn small disabled={busy} onClick={() => setConfirm(false)}>Keep Them</Btn>
+          </div>
+        )}
+      </div>
+      {err && <div role="alert" style={{ ...hintStyle, color: T.redLiftHi, marginBottom: 6 }}>{err}</div>}
+      <div aria-hidden="true" style={{ display: "grid", gridTemplateColumns: `28px ${COLS}`, gap: 10, padding: "0 14px 6px" }}>
+        <div />
+        {HEAD.map((h) => <div key={h} style={{ fontFamily: FF.body, fontSize: 11.5, fontWeight: 700, color: T.dim, textAlign: ["Price", "Loan Amount", "Payment", "Cash to Close", "Rate"].includes(h) ? "right" : "left" }}>{h}</div>)}
       </div>
       <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }}>
         {quotes.map((q) => {
@@ -153,11 +195,13 @@ function QuoteList({ quotes, onOpen }) {
           const r = o.results;
           const loc = [q.location?.city, q.location?.state].filter(Boolean).join(", ");
           const cells = [q.number, shortDate(q.quoteDate), `${o.inputs.program} ${o.inputs.termYears}`, money(o.inputs.salesPrice), money(r.totalLoan), pct(o.inputs.ratePct), loc, money(r.monthlyPayment), r.cashToClose < 0 ? `${money(-r.cashToClose)} back` : money(r.cashToClose)];
+          const on = picked.has(q.number);
           return (
-            <li key={q.number}>
+            <li key={q.number} style={{ display: "grid", gridTemplateColumns: "28px minmax(0,1fr)", alignItems: "center", gap: 0, background: on ? T.redWash : T.surface, border: `1px solid ${on ? T.redLiftLine : T.line}`, borderRadius: 10, paddingLeft: 14 }}>
+              <input type="checkbox" aria-label={`Select quote ${q.number}`} checked={on} onChange={() => toggle(q.number)} style={checkStyle} />
               <button type="button" onClick={() => onOpen(q)}
                 aria-label={`Open quote ${q.number}, ${o.inputs.program}, ${money(o.inputs.salesPrice)}`}
-                style={{ width: "100%", display: "grid", gridTemplateColumns: COLS, gap: 10, alignItems: "center", textAlign: "left", background: T.surface, border: `1px solid ${T.line}`, borderRadius: 10, padding: "11px 14px", cursor: "pointer" }}>
+                style={{ width: "100%", display: "grid", gridTemplateColumns: COLS, gap: 10, alignItems: "center", textAlign: "left", background: "none", border: "none", padding: "11px 14px 11px 10px", cursor: "pointer" }}>
                 {cells.map((c, i) => <span key={HEAD[i]} style={{ ...cellText, fontWeight: i === 0 ? 800 : 500, textAlign: [3, 4, 5, 7, 8].includes(i) ? "right" : "left" }}>{c}</span>)}
               </button>
             </li>
@@ -167,6 +211,8 @@ function QuoteList({ quotes, onOpen }) {
     </div>
   );
 }
+
+const checkStyle = { width: 16, height: 16, accentColor: T.red, cursor: "pointer", margin: 0 };
 
 function TemplateRow({ t, onStart, onEdit, onRenamed, onDeleted }) {
   const [renaming, setRenaming] = useState(null);
