@@ -545,7 +545,7 @@ test("Lender credit in % or $, line 802 boxed and always printed, prepaids in th
 
 test("Max seller credit: lights up for new seller-paid items and for too much credit; (a), (b), (c) print", async ({ page }) => {
   test.setTimeout(120_000);
-  await mockGeekLog(page);
+  const api = await mockGeekLog(page);
   await openQuotes(page);
   await page.getByRole("button", { name: "New Quote" }).click();
   await page.getByRole("menuitem", { name: "Start Blank" }).click();
@@ -609,6 +609,19 @@ test("Max seller credit: lights up for new seller-paid items and for too much cr
   await expect(printRoot.getByText("Borrower-Paid, Financed into the Loan").first()).toBeVisible();
   await expect(printRoot.getByText("Seller-Paid Discount Points (Line 802e)")).toBeVisible();
   await expect(printRoot.getByTestId("line-802")).toContainText("(line G, seller-paid)");
+  // With seller-paid fees and points, the formula's Closing Costs are (a) only
+  // and its Credits leave out what the seller pays directly; it still adds up.
+  const saved = api.quotes["Q-0001"].options[0].results;
+  const formula = printRoot.getByTestId("ctc-formula");
+  await expect(formula).not.toContainText("(a)");
+  const cents = (t: string) => Math.round(Number(t.replace(/[^\d.]/g, "")) * 100);
+  const tiles = (await formula.locator(":scope > div").allInnerTexts()).filter((t) => /\$/.test(t)).map((t) => cents(t.split("\n").pop() || ""));
+  expect(tiles).toHaveLength(3);
+  const atClosing = saved.lines.F - saved.upfrontMiFinanced - saved.sellerPaidFees;
+  expect(tiles[1]).toBe(atClosing);
+  expect(tiles[2]).toBe(saved.lines.N - saved.sellerPaidFees - saved.sellerPaidPoints);
+  expect(tiles[0] + tiles[1] - tiles[2]).toBe(saved.cashToClose);
+  await expect(printRoot.getByTestId("cost-split")).toContainText("Borrower-Paid at Closing");
   await expect(printRoot.getByText("Total Estimated Monthly Payment", { exact: true })).toBeVisible();
   // Worksheet order: insurance and taxes before mortgage insurance.
   const text = await printRoot.innerText();

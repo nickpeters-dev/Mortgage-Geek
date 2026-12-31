@@ -192,17 +192,20 @@ function Sheet({ record, customer, density }) {
     { key: "c", tag: "c", label: "Paid by Others (Seller)", value: othersPaid },
     { key: "abc", tag: "a+b+c", label: "Total Closing Costs, Line F", value: r.lines.F, strong: true, rule: true },
   ];
-  // The cash to close formula (owner, 2026-12-31; design B of three mocks):
-  // Down Payment + Closing Costs - Credits, with the amounts, so the customer
-  // sees where the big number comes from. Closing Costs are the costs due at
-  // closing: line F plus points, less the upfront fee financed into the loan,
-  // which is (a) + (c) + points. Credits are line N. "Other" (improvements,
-  // land, payoffs, other new loans, or an override) is the remainder, shown
-  // only when it is not zero, so the terms always add up to cash to close.
+  // The cash to close formula, in its own box (owner, 2026-12-31; design B,
+  // tuned): Down Payment + Closing Costs (a) [+ Discount Points] - Credits.
+  // Closing Costs are only what the borrower pays at closing, (a). Seller-paid
+  // fees (c) and seller-paid points are paid by the seller directly, so they
+  // are out of both sides: Credits are line N less those items (the seller
+  // credit toward other costs, the lender credit, earnest money and other
+  // credits). Points the borrower pays (line G) get their own tile. "Other"
+  // (improvements, land, payoffs, other new loans, or an override) is the
+  // remainder, shown only when it is not zero, so the tiles always add up.
   const ccDown = r.downPayment;
-  const ccCosts = r.lines.F + r.lines.G - (r.upfrontMiFinanced || 0);
-  const ccCredits = r.lines.N;
-  const ccOther = r.cashToClose - ccDown - ccCosts + ccCredits;
+  const ccCosts = atClosing;
+  const ccPoints = r.lines.G - sellerPoints;
+  const ccCredits = r.lines.N - othersPaid - sellerPoints;
+  const ccOther = r.cashToClose - ccDown - ccCosts - ccPoints + ccCredits;
   const buydownRows = r.buydownSchedule && r.buydownSchedule.length ? [
     { heading: `With the ${inp.buydown} Buydown` },
     ...r.buydownSchedule.map((y, i) => ({ key: `y${y.year}`, label: i === r.buydownSchedule.length - 1 ? `Year ${y.year} and After (${pct(y.ratePct)})` : `Year ${y.year} (${pct(y.ratePct)})`, value: y.monthlyPayment, strong: i === 0 })),
@@ -369,18 +372,23 @@ function Sheet({ record, customer, density }) {
           <div style={bigNum}>{money(r.monthlyPayment)}</div>
           <MoneyTable d={d} rows={[...paymentRows, ...buydownRows]} />
         </div>
-        <div style={bigBox}>
-          <div style={bigLabel}>{cashLabel}</div>
-          <div style={bigNum}>{money(Math.abs(r.cashToClose))}</div>
-          <div data-testid="ctc-formula" aria-label="How cash to close is figured" style={{ display: "flex", alignItems: "center", margin: "1pt 0 5pt" }}>
-            <FormulaTile label="Down Payment" value={ccDown} />
-            <FormulaOp>+</FormulaOp>
-            <FormulaTile label="Closing Costs" tag={r.lines.G ? "(a)+(c)+pts" : "(a)+(c)"} value={ccCosts} />
-            {ccOther !== 0 && <><FormulaOp>{ccOther > 0 ? "+" : "\u2212"}</FormulaOp><FormulaTile label="Other" value={Math.abs(ccOther)} /></>}
-            <FormulaOp>{"\u2212"}</FormulaOp>
-            <FormulaTile label="Credits" value={ccCredits} />
+        <div style={{ display: "flex", flexDirection: "column", gap: "6pt" }}>
+          <div style={bigBox}>
+            <div style={bigLabel}>{cashLabel}</div>
+            <div style={bigNum}>{money(Math.abs(r.cashToClose))}</div>
+            <div data-testid="ctc-formula" aria-label="How cash to close is figured" style={{ display: "flex", alignItems: "center", margin: "1pt 0 1pt" }}>
+              <FormulaTile label="Down Payment" value={ccDown} />
+              <FormulaOp>+</FormulaOp>
+              <FormulaTile label="Closing Costs" value={ccCosts} />
+              {ccPoints !== 0 && <><FormulaOp>{ccPoints > 0 ? "+" : "\u2212"}</FormulaOp><FormulaTile label="Points" value={Math.abs(ccPoints)} /></>}
+              {ccOther !== 0 && <><FormulaOp>{ccOther > 0 ? "+" : "\u2212"}</FormulaOp><FormulaTile label="Other" value={Math.abs(ccOther)} /></>}
+              <FormulaOp>{"\u2212"}</FormulaOp>
+              <FormulaTile label="Credits" value={ccCredits} />
+            </div>
           </div>
-          <MoneyTable d={d} rows={costRows} />
+          <div data-testid="cost-split" style={{ border: `1.25pt solid ${P.navy}`, borderRadius: "4pt", padding: "4pt 9pt" }}>
+            <MoneyTable d={d} rows={costRows} />
+          </div>
         </div>
       </div>
 
