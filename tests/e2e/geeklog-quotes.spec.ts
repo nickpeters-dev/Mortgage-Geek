@@ -849,3 +849,49 @@ test("Round 6b: number formats, MI follows the down payment, Monthly Payment sec
   if (process.env.QUOTE_PDF_OUT) (await import("node:fs")).writeFileSync(process.env.QUOTE_PDF_OUT.replace(/\.pdf$/, "-r6b.pdf"), pdf);
   await page.emulateMedia({ media: "screen" });
 });
+
+test("Other Credits: Lender Credit counts toward the IPC limit and Max Seller Credit, Earnest Money does not; no MI note on the printout", async ({ page }) => {
+  test.setTimeout(90_000);
+  await mockGeekLog(page);
+  await openQuotes(page);
+  const f = (label: string) => page.getByLabel(label, { exact: true });
+  const blur = () => f("Earnest Money").click();
+  const num = (s: string) => Number(s.replace(/[$,]/g, ""));
+  await page.getByRole("button", { name: "New Quote" }).click();
+  await page.getByRole("menuitem", { name: "Start Blank" }).click();
+  await f("Sales Price").fill("300000");
+  await f("Rate (%)").fill("6.5");
+  await blur();
+
+  await page.getByRole("button", { name: "Add Credit" }).click();
+  const kind = f("Credit type, row 1");
+  await expect(kind).toHaveValue("lender");
+  await expect(kind.locator("option")).toHaveText(["Lender Credit", "Earnest Money"]);
+  await f("Credit name, row 1").fill("Builder Incentive");
+  await f("Credit amount, row 1").fill("2000");
+  await blur();
+
+  // As a lender credit it is in the IPC box ($18,000 = 6% of $300,000) and lowers Max by $2,000.
+  const ipc = page.getByRole("status", { name: "IPC limit" });
+  await expect(ipc).toContainText("lender credits $2,000.00");
+  const btn = page.getByRole("button", { name: "Max Seller Credit" });
+  await btn.click();
+  const maxLender = num(await f("Seller Credit (Other Costs)").inputValue());
+
+  await kind.selectOption("earnest");
+  await blur();
+  await expect(ipc).not.toContainText("lender credits");
+  await expect(btn).toHaveAttribute("data-attention", "false");
+  await btn.click();
+  const maxEarnest = num(await f("Seller Credit (Other Costs)").inputValue());
+  expect(maxEarnest - maxLender).toBeCloseTo(2000, 2);
+
+  // The printout shows the monthly MI with no first-year note.
+  await page.getByRole("button", { name: "Save and Print" }).click();
+  await expect(page.getByRole("heading", { name: /Quote Q-0001/ })).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  const text = await page.locator(".mgq-print-root").innerText();
+  expect(text).toMatch(/Mortgage Insurance/);
+  expect(text).not.toMatch(/recalculated each year|first year;/i);
+  await page.emulateMedia({ media: "screen" });
+});

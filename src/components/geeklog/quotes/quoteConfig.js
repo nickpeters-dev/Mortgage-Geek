@@ -8,7 +8,7 @@
 
 import { fhaMiRate, conventionalMiRate } from "../../../utils/mortgageMath.js";
 
-export const QUOTE_ENGINE_VERSION = "1.4.0";
+export const QUOTE_ENGINE_VERSION = "1.5.0";
 
 export const QUOTE_PROGRAMS = ["Conventional", "FHA", "VA", "USDA"];
 
