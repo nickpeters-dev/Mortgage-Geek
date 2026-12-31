@@ -13,6 +13,7 @@ import { blankDraft, draftFromQuote, draftFromTemplate } from "./quoteRecord";
 import { money, shortDate, pct } from "./quoteFormat";
 import { QuoteEditor } from "./QuoteEditor";
 import { QuoteView } from "./QuoteView";
+import { SubdivisionsPanel } from "./SubdivisionsPanel";
 import { Btn, fieldStyle, hintStyle } from "./QuoteFields";
 
 const newestFirst = (a, b) => (b.createdAt || 0) - (a.createdAt || 0);
@@ -27,6 +28,7 @@ export function QuotesContent() {
   const [sub, setSub] = useState("quotes");
   const [quotes, setQuotes] = useState([]);
   const [templates, setTemplates] = useState([]);
+  const [subdivisions, setSubdivisions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [screen, setScreen] = useState({ kind: "list" });
@@ -36,7 +38,7 @@ export function QuotesContent() {
   const load = useCallback(() => {
     setLoading(true);
     fetchQuotesAndTemplates()
-      .then((res) => { setQuotes((res?.quotes || []).sort(newestFirst)); setTemplates((res?.templates || []).sort(newestFirst)); setLoadError(""); })
+      .then((res) => { setQuotes((res?.quotes || []).sort(newestFirst)); setTemplates((res?.templates || []).sort(newestFirst)); setSubdivisions(res?.subdivisions || []); setLoadError(""); })
       .catch((e) => setLoadError(e.message || "Could not load quotes"))
       .finally(() => setLoading(false));
   }, []);
@@ -49,7 +51,7 @@ export function QuotesContent() {
 
   if (screen.kind === "edit") {
     return (
-      <QuoteEditor key={screen.key || "edit"} initialDraft={screen.draft} heading={screen.heading} keepFactors={!!screen.keepFactors}
+      <QuoteEditor key={screen.key || "edit"} initialDraft={screen.draft} heading={screen.heading} keepFactors={!!screen.keepFactors} subdivisions={subdivisions}
         onCancel={() => toList("quotes")}
         onSavedQuote={(rec, customer) => { setQuotes((q) => [rec, ...q.filter((x) => x.number !== rec.number)]); go({ kind: "view", record: rec, customer, autoPrint: true }); }} />
     );
@@ -76,7 +78,7 @@ export function QuotesContent() {
     <div style={{ padding: "0 24px 40px", maxWidth: 1280, margin: "0 auto" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16 }}>
         <div style={{ display: "flex", gap: 4, padding: 4, background: T.surface, border: `1px solid ${T.line}`, borderRadius: 999 }}>
-          {[{ id: "quotes", label: "Quotes" }, { id: "templates", label: "Templates" }].map((o) => (
+          {[{ id: "quotes", label: "Quotes" }, { id: "templates", label: "Templates" }, { id: "subdivisions", label: "Subdivisions" }].map((o) => (
             <button key={o.id} type="button" aria-pressed={sub === o.id} onClick={() => { setSub(o.id); setPickTemplate(false); }}
               style={{ border: "none", borderRadius: 999, padding: "7px 16px", fontFamily: FF.body, fontSize: 13, fontWeight: 700, cursor: "pointer", background: sub === o.id ? withAlpha(T.greenBright, 0.15) : "none", color: sub === o.id ? T.greenBright : T.dim }}>
               {o.label}
@@ -106,6 +108,8 @@ export function QuotesContent() {
           )}
         </section>
       )}
+
+      {sub === "subdivisions" && !loading && <SubdivisionsPanel subdivisions={subdivisions} onChange={setSubdivisions} />}
 
       {sub === "templates" && !loading && (
         <section aria-label="Templates">

@@ -94,7 +94,7 @@ export function buildQuotePayload(draft, results) {
   const overrides = pick(draft.overrides, OVERRIDE_KEYS);
   return {
     engineVersion: QUOTE_ENGINE_VERSION,
-    location: pick(draft.location, ["city", "state", "zip", "county"]),
+    location: pick(draft.location, ["city", "state", "zip", "county", "subdivision"]),
     quoteDate: draft.quoteDate,
     goodThrough: draft.goodThrough || "",
     closingDate: draft.closingDate || "",

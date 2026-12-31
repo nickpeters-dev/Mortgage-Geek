@@ -326,6 +326,7 @@ function Sheet({ record, customer, density }) {
         </div>
         <div>
           <div style={partyLabel}>Property</div>
+          {loc.subdivision && <div style={{ fontWeight: 700 }}>{loc.subdivision}</div>}
           {customer?.street && <div>{customer.street}</div>}
           {cityLine && <div>{cityLine}</div>}
           {countyLine && <div>{countyLine}</div>}

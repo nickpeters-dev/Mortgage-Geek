@@ -440,7 +440,8 @@ export async function saveManualContact(key, contact) {
 // components/geeklog/quotes/quoteRecord.js; customer name and street address
 // are never passed to these functions.
 
-// GET -> { quotes: [...], templates: [...] }, each newest first.
+// GET -> { quotes: [...], templates: [...], subdivisions: [...] }; quotes and
+// templates newest first, subdivisions by name.
 export async function fetchQuotesAndTemplates() {
   return request(null, `/quotes?type=all`);
 }
@@ -457,3 +458,6 @@ export const createTemplate = (template) => quotesPost({ kind: "template.create"
 export const updateTemplate = (id, template) => quotesPost({ kind: "template.update", id, template });
 export const renameTemplate = (id, name) => quotesPost({ kind: "template.rename", id, name });
 export const deleteTemplate = (id) => quotesPost({ kind: "template.delete", id });
+export const createSubdivision = (subdivision) => quotesPost({ kind: "subdivision.create", subdivision });
+export const updateSubdivision = (id, subdivision) => quotesPost({ kind: "subdivision.update", id, subdivision });
+export const deleteSubdivision = (id) => quotesPost({ kind: "subdivision.delete", id });

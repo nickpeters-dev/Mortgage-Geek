@@ -26,6 +26,7 @@ import { moneyWhole, money } from "./quoteFormat";
 import { buildQuotePayload, buildTemplatePayload, newRowId, defaultFhaMip } from "./quoteRecord";
 import { createQuote, createTemplate, updateTemplate } from "../../../utils/geeklogApi";
 import { QuoteSummary } from "./QuoteSummary";
+import { applySubdivision } from "./subdivisions";
 import { TextField, DateField, SelectField, MoneyField, MoneyCell, NumberField, NumberCell, CheckField, Btn, Section, grid, hintStyle, fieldStyle } from "./QuoteFields";
 
 const NO_NAMES = "Do not enter customer names.";
@@ -35,7 +36,7 @@ const SECTION_ORDER = ["800", "900", "1000", "1100", "1200", "1300"];
 const PREPAID_TITLES = { 900: "900. Items required by lender to be paid in advance", 1000: "1000. Reserves deposited with lender" };
 const TERMS = [30, 25, 20, 15, 10].map((y) => ({ value: String(y), label: `${y} years` }));
 
-export function QuoteEditor({ initialDraft, mode = "quote", template = null, keepFactors = false, heading, onCancel, onSavedQuote, onSavedTemplate }) {
+export function QuoteEditor({ initialDraft, mode = "quote", template = null, keepFactors = false, subdivisions = [], heading, onCancel, onSavedQuote, onSavedTemplate }) {
   const isTemplate = mode === "template";
   const [draft, setDraft] = useState(initialDraft);
   const [customer, setCustomer] = useState({ name: "", street: "" });
@@ -82,6 +83,13 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
   });
   const pickProgram = (p) => setDraft((d) => ({ ...d, inputs: { ...d.inputs, program: p, ...(p === "USDA" ? { termYears: USDA_TERM_YEARS } : {}) } }));
   const counties = countiesFor(draft.location.state);
+  // Subdivision: picking one fills the location, HOA dues and the HOA rows in
+  // 1300; picking another, or None, replaces them (subdivisions.js).
+  const subName = draft.location.subdivision || "";
+  const subOptions = [{ value: "", label: "None" }, ...subdivisions.map((x) => ({ value: x.id, label: x.name }))];
+  const subMatch = subdivisions.find((x) => x.name === subName);
+  const subValue = subMatch ? subMatch.id : subName ? "__saved" : "";
+  const pickSubdivision = (id) => { if (id !== "__saved") setDraft((d) => applySubdivision(d, subdivisions.find((x) => x.id === id) || null, newRowId)); };
 
   // Keep the FHA annual MIP factor on the HUD table until it is typed over.
   const mipDefault = inp.program === "FHA" ? defaultFhaMip(inp, calc.results.baseLoan) : null;
@@ -187,6 +195,20 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
         <Section title="Template">
           <TextField label="Template name" value={templateName} onChange={setTemplateName} hint={NO_NAMES} />
           <div style={hintStyle}>A template keeps state and county, the program setup, down payment, fees, escrow months and credits. It never keeps a price, rate, points, dates or results.</div>
+        </Section>
+      )}
+
+      {!isTemplate && (
+        <Section title="Subdivision">
+          <div style={grid(2)}>
+            <SelectField label="New Construction Subdivision" value={subValue} onChange={pickSubdivision}
+              options={subName && !subMatch ? [...subOptions, { value: "__saved", label: `${subName} (saved name)` }] : subOptions} />
+            <div style={{ ...hintStyle, alignSelf: "center" }}>
+              {subName
+                ? `Filled in: the city, state, county and ZIP, HOA dues of ${money(inp.hoaMonthly)} a month, and the HOA charges in section 1300. Any of them can still be changed.`
+                : subdivisions.length ? "Fills in the location, the HOA dues and the HOA charges at closing. Set them up on the Subdivisions tab." : "Set up subdivisions on the Subdivisions tab."}
+            </div>
+          </div>
         </Section>
       )}
 
