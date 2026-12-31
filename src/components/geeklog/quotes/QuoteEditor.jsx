@@ -173,6 +173,9 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
     setInput("sellerCredit", maxNeeded ? maxTarget : r.maxSellerCredit);
     setSellerPaidApplied(sellerPaidNow);
   };
+  // A seller credit typed by hand is the lump after the seller-paid items
+  // marked so far: only items marked after it light the button.
+  const typeSellerCredit = (v) => { setInput("sellerCredit", v); setSellerPaidApplied(sellerPaidNow); };
   const maxWhy = paidDelta > 0 && lump > 0
     ? `Seller-paid items changed by ${money(paidDelta)}. Click Max Seller Credit to take them off the seller credit (${money(maxTarget)}), so the seller's total stays the same.`
     : paidDelta < 0
@@ -419,7 +422,7 @@ export function QuoteEditor({ initialDraft, mode = "quote", template = null, kee
       <Section title="Credits">
         {!isTemplate && <IpcBox program={inp.program} ipc={calc.limits.ipc} sellerCredit={r.lines.L} buydown={r.buydownSellerCredit || 0} />}
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto minmax(0,1fr)", gap: 10, alignItems: "start" }}>
-          <MoneyField label="Seller Credit (Other Costs)" cents={inp.sellerCredit} onChange={(v) => setInput("sellerCredit", v)} />
+          <MoneyField label="Seller Credit (Other Costs)" cents={inp.sellerCredit} onChange={typeSellerCredit} />
           {!isTemplate && (
             <div style={{ paddingTop: 20 }}>
               <button type="button" onClick={applyMaxSellerCredit} aria-describedby="max-credit-why" data-attention={maxNeeded ? "true" : "false"} style={maxBtn(maxNeeded)}>Max Seller Credit</button>
